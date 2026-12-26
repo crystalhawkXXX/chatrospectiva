@@ -1,6 +1,8 @@
 # El prompt
 
-Cópialo entero (botón de copiar, arriba a la derecha del recuadro), pégalo en un chat nuevo de **ChatGPT** o **Claude** y espera al vídeo.
+Cópialo entero (botón de copiar, arriba a la derecha del recuadro), pégalo en un chat nuevo de **Claude** y espera al vídeo.
+
+Con **ChatGPT gratis** es mejor usar la web: crear el vídeo en el chat puede agotar su límite antes de terminar.
 
 ~~~text
 Crea y dame para descargar un vídeo MP4 vertical con el resumen de mi año 2026 contigo, para mis historias de Instagram. No soy técnico: hazlo tú todo con tu herramienta de Python y no me enseñes código ni me des instrucciones de programación.

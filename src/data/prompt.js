@@ -3,8 +3,9 @@
 import { AppError } from './errors.js';
 
 export const ASSISTANTS = ['ChatGPT', 'Claude', 'Gemini', 'Copilot'];
-// Estas pueden ejecutar Python y devolver un archivo: usan PROMPT.md y entregan el vídeo en el propio chat.
-export const MAKES_VIDEO = ['ChatGPT', 'Claude'];
+// Usan PROMPT.md y entregan el vídeo en el propio chat. ChatGPT no está: en una prueba real con cuenta gratis
+// agotó el límite de análisis de datos antes de terminar, así que solo escribe los textos.
+export const MAKES_VIDEO = ['Claude'];
 
 // PROMPT.md es la única copia del prompt que crea el vídeo: se lee igual en GitHub y en la web.
 export const extractPrompt = (markdown) => markdown.replace(/\r\n/g, '\n').match(/^~~~text\n([\s\S]*?)\n~~~$/m)[1];
@@ -77,6 +78,22 @@ function parseLoose(text) {
   return null;
 }
 
+// Sin JSON: líneas del tipo «* Palabra: Construir.», que es como contesta ChatGPT cuando no puede hacer el vídeo.
+const LABELS = [
+  [/^temas?\b/, 'temas'], [/^(palabra[ _]motivo|motivo)\b/, 'palabra_motivo'], [/^palabra\b/, 'palabra'], [/^momento\b/, 'momento'],
+  [/^(perfil[ _]frase|frase)\b/, 'perfil_frase'], [/^perfil\b/, 'perfil'], [/^reto\b/, 'reto_2027'],
+];
+function parseList(text) {
+  const found = {};
+  for (const line of text.split(/\r?\n/)) {
+    const [, label, value] = line.replace(/[*_`]{2,}/g, '').match(/^[\s*•–-]*([^:]{3,30}):\s*(\S.*)$/) ?? [];
+    const key = label && LABELS.find(([pattern]) => pattern.test(label.trim().toLowerCase()))?.[1];
+    if (key) found[key] = key === 'temas' ? value.split(/[,;]/) : value;
+  }
+  return Object.keys(found).length >= 2 ? found : null;
+}
+
+const noDot = (text) => text.replace(/(?<!\.)\.$/, '');
 const tidy = (value, max) => (typeof value === 'string' ? Array.from(value.replace(/\s+/g, ' ').trim()).slice(0, max).join('') : '');
 const hasContent = (a) => a.topics.some((t) => t.trim()) || Boolean(a.word || a.highlight || a.profileName || a.goal);
 
@@ -86,14 +103,15 @@ export function parseAnswer(pasted, assistant) {
   if (!pasted.trim()) throw new AppError('Falta pegar la respuesta.', `Copia la respuesta de ${assistant} y pégala en el recuadro.`);
   if (pasted.length > MAX_PASTE) throw new AppError('El texto pegado es demasiado largo.', 'Pega solo la última respuesta, no toda la conversación.');
   if ((pasted.includes('Responde SOLO con un bloque') || pasted.includes('# FIN DE DATOS'))) throw new AppError('Has pegado el prompt, no la respuesta.', `Pega el prompt en ${assistant} y trae aquí lo que te conteste.`);
-  const raw = parseLoose(pasted);
+  const raw = parseLoose(pasted) ?? parseList(pasted);
   if (!raw) throw new AppError('No encuentro el resumen en lo que has pegado.', RETRY);
   if (raw.sin_memoria === true) {
     throw new AppError(`${assistant} dice que no puede ver tus chats anteriores.`, 'Activa la memoria o el historial de chats en sus ajustes y usa un chat normal, no uno temporal. También puedes rellenar los campos a mano.');
   }
   const answer = emptyAnswer();
-  answer.topics = (Array.isArray(raw.temas) ? raw.temas : []).map((t) => tidy(t, MAX_TOPIC_LENGTH)).filter(Boolean).slice(0, MAX_ANSWER_TOPICS);
+  answer.topics = (Array.isArray(raw.temas) ? raw.temas : []).map((t) => noDot(tidy(t, MAX_TOPIC_LENGTH))).filter(Boolean).slice(0, MAX_ANSWER_TOPICS);
   for (const { key, source, max } of ANSWER_FIELDS) answer[key] = tidy(raw[source], max);
+  for (const key of ['word', 'profileName']) answer[key] = noDot(answer[key]);
   if (!hasContent(answer)) throw new AppError('El resumen está vacío.', `${assistant} no ha encontrado nada que contar. Pídele que lo intente otra vez o rellena los campos a mano.`);
   return answer;
 }

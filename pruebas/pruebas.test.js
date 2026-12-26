@@ -186,3 +186,22 @@ test('PROMPT.md: prompt completo, con sus datos vacíos y sin instalar nada en l
   for (const key of ['temas', 'palabra', 'palabra_motivo', 'momento', 'perfil', 'perfil_frase', 'reto_2027']) assert.ok(prompt.includes(key), key);
   assert.throws(() => parseAnswer(prompt, 'ChatGPT'), /pegado el prompt/);
 });
+
+test('modo prompt: acepta la lista de textos que da ChatGPT cuando llega al límite', () => {
+  const answer = parseAnswer(`No tengo todavía un MP4 terminado.
+Los textos ya están preparados:
+
+* Temas: Jardinería, Cocina, Viajes en tren.
+* Palabra: Paciencia.
+* **Motivo:** Cada planta tardó lo suyo.
+* Momento: Escribir la despedida de un cactus.
+* Perfil: Rescatador de macetas.
+* Frase: Riega tarde: pero riega.
+* Reto 2027: Regar antes de preguntar.
+
+El vídeo está planteado en vertical: 1080 × 1920.`, 'ChatGPT');
+  assert.deepEqual(answer, {
+    topics: ['Jardinería', 'Cocina', 'Viajes en tren'], word: 'Paciencia', wordReason: 'Cada planta tardó lo suyo.', highlight: 'Escribir la despedida de un cactus.',
+    profileName: 'Rescatador de macetas', profileTagline: 'Riega tarde: pero riega.', goal: 'Regar antes de preguntar.',
+  });
+});

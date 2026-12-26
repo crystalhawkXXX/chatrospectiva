@@ -3,7 +3,7 @@
 <p align="center"><strong>Tu 2026 con ChatGPT, Claude o Gemini, en un vídeo con música para tus historias.</strong><br>
 Gratis, sin registro y sin instalar nada.</p>
 
-<p align="center"><a href="PROMPT.md"><strong>Copiar el prompt</strong></a> · <a href="https://crystalhawkxxx.github.io/chatrospectiva/">Abrir la web</a> · <a href="README.en.md">English</a></p>
+<p align="center"><a href="https://crystalhawkxxx.github.io/chatrospectiva/"><strong>Abrir la web</strong></a> · <a href="PROMPT.md">Prompt para Claude</a> · <a href="README.en.md">English</a></p>
 
 <p align="center">
   <img src="docs/ejemplo-chat.gif" width="250" alt="Vídeo de ejemplo creado con el prompt, con datos inventados: portada, temas, palabra, momento, perfil, reto y resumen">
@@ -11,28 +11,14 @@ Gratis, sin registro y sin instalar nada.</p>
 
 <p align="center"><sub>Ejemplo con datos inventados. El vídeo real lleva música y va a 30 fps.</sub></p>
 
-## Hazlo en ChatGPT o Claude
+## Con ChatGPT, Gemini o Copilot
 
-1. Abre [**el prompt**](PROMPT.md) y pulsa el botón de copiar del recuadro.
-2. Pégalo en un chat nuevo de ChatGPT o Claude, también desde el móvil.
-3. Espera unos minutos y descarga el vídeo que te da en el propio chat.
+La IA escribe los textos y **la web crea el vídeo en tu móvil**. Solo hace falta que la IA conteste con texto, así que no gastas el límite de sus herramientas.
 
-¿Quieres cambiar algo? Pídeselo: «cambia mi perfil por otro más gracioso».
-
-El prompt está pensado para las cuentas gratuitas. Necesitas:
-
-- **ChatGPT:** la memoria activada. El plan gratis tiene un límite de uso de sus herramientas, así que puede pedirte que esperes.
-- **Claude:** la memoria y la creación de archivos activadas en Ajustes. Vienen así de serie.
-
-Si la IA no recuerda nada de ti, te hará unas preguntas y creará el vídeo con tus respuestas.
-
-## Si tu IA no puede crear el vídeo
-
-Ocurre si llegas al límite gratis o si usas Gemini o Copilot. En ese caso la IA solo escribe los textos y **la web crea el vídeo en tu móvil**, con fondos 3D:
-
-1. Abre la web, elige tu IA y copia el prompt.
-2. Pega la respuesta de la IA en la web y pulsa «Crear mi vídeo».
-3. Corrige lo que quieras y pulsa «Descargar historia» o «Compartir».
+1. Abre la web, elige tu IA y pulsa «Copiar prompt».
+2. Pégalo en un chat nuevo de tu IA y copia su respuesta.
+3. Pega la respuesta en la web y pulsa «Crear mi vídeo».
+4. Corrige lo que quieras y pulsa «Descargar historia» o «Compartir».
 
 <p align="center">
   <img src="docs/ejemplo.gif" width="230" alt="Vídeo de ejemplo creado con la web, con fondos 3D y datos inventados">
@@ -40,11 +26,19 @@ Ocurre si llegas al límite gratis o si usas Gemini o Copilot. En ese caso la IA
   <img src="docs/movil.png" width="189" alt="La web en un móvil">
 </p>
 
+## Con Claude, sin salir del chat
+
+1. Abre [**el prompt**](PROMPT.md) y pulsa el botón de copiar del recuadro.
+2. Pégalo en un chat nuevo de Claude, con la memoria y la creación de archivos activadas en Ajustes.
+3. Espera unos minutos y descarga el vídeo del propio chat.
+
+El mismo prompt sirve para ChatGPT, pero **con la cuenta gratis no es fiable**: en una prueba real se agotó el límite de análisis de datos antes de terminar el vídeo. Si te pasa, copia los textos que te haya dado y pégalos en la web.
+
 ## Las tres formas de hacerlo
 
 | | En el chat | En la web, con un prompt | En la web, con tus datos de Claude |
 |---|---|---|---|
-| **Para quién** | Lo más fácil | Gemini, Copilot o sin límite gratis | Quien quiera cifras exactas |
+| **Para quién** | Claude, o ChatGPT de pago | ChatGPT gratis, Gemini y Copilot | Quien quiera cifras exactas |
 | **Quién crea el vídeo** | ChatGPT o Claude | Tu navegador | Tu navegador |
 | **Qué muestra** | Temas, palabra, momento, perfil y reto | Lo mismo, con fondos 3D | Mensajes, días activos, racha, hora favorita… |
 | **De dónde sale** | De lo que la IA recuerda | De lo que la IA recuerda | De contar tus mensajes |

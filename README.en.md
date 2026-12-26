@@ -2,7 +2,7 @@
 
 **Your 2026 with ChatGPT, Claude or Gemini, as a video with music for your stories.** Free, no sign-up, nothing to install.
 
-[**Copy the prompt**](PROMPT.md) · [Open the web app](https://crystalhawkxxx.github.io/chatrospectiva/) · [Leer en español](README.md)
+[**Open the web app**](https://crystalhawkxxx.github.io/chatrospectiva/) · [Prompt for Claude](PROMPT.md) · [Leer en español](README.md)
 
 <img src="docs/ejemplo-chat.gif" width="250" alt="Sample video made with the prompt and invented data">
 
@@ -10,13 +10,9 @@
 
 ## How it works
 
-1. Open [the prompt](PROMPT.md) and copy it.
-2. Paste it into a new ChatGPT or Claude chat, on your phone or computer. It is designed for free accounts too.
-3. Wait a few minutes and download the video from the chat.
+**ChatGPT, Gemini or Copilot:** open the web app, copy its prompt, paste it into your AI, then paste the reply back. Your browser makes the video. The AI only writes text, so it does not use up its tool limits.
 
-The prompt includes a short Python program. The AI fills in your texts and runs it for you.
-
-**If your AI cannot make the video** (free limit reached, Gemini, Copilot), open the web app, copy its prompt and paste the reply back. Your browser makes the video instead, with 3D backgrounds.
+**Claude:** paste [this longer prompt](PROMPT.md) into a new chat and download the video from the chat. It includes a short Python program that the AI fills in and runs. It also works as a ChatGPT prompt, but a real test on a free account hit the data analysis limit before the video was finished.
 
 ## Can I trust the data?
 

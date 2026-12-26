@@ -63,7 +63,7 @@ export default function PromptCard({ assistant, disabled, error, onAssistant, on
         <>
           <div className="step">
             <h3>2. Pégalo en {assistant}</h3>
-            <p>Usa un chat nuevo y normal, no uno temporal, con la memoria activada. Está pensado para funcionar también con la cuenta gratis.</p>
+            <p>Usa un chat nuevo y normal, no uno temporal, con la memoria activada. Gasta más límite que una pregunta normal.</p>
           </div>
           <div className="step">
             <h3>3. Descarga tu vídeo</h3>
@@ -71,7 +71,7 @@ export default function PromptCard({ assistant, disabled, error, onAssistant, on
           </div>
           <details className="plan-b">
             <summary>¿No te ha dado el vídeo?</summary>
-            <p>Puede que hayas llegado al límite gratis. Escríbele «Dame solo los datos en JSON», pega aquí su respuesta y el vídeo se crea en tu móvil, con más animación.</p>
+            <p>Puede que hayas llegado al límite. Escríbele «Dame solo los datos en JSON», pega aquí su respuesta y el vídeo se crea en tu móvil, con más animación.</p>
             {answerForm}
           </details>
         </>
@@ -79,7 +79,7 @@ export default function PromptCard({ assistant, disabled, error, onAssistant, on
         <>
           <div className="step">
             <h3>2. Pégalo en {assistant}</h3>
-            <p>Usa un chat normal, no uno temporal, y ten la memoria activada. Cuando conteste, copia toda la respuesta.</p>
+            <p>Usa un chat normal, no uno temporal, y ten la memoria activada. Solo escribe texto, así que no gasta el límite de análisis de datos. Cuando conteste, copia toda la respuesta.</p>
           </div>
           <div className="step">
             <h3>3. Trae aquí la respuesta</h3>
