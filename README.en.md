@@ -2,20 +2,21 @@
 
 **Your 2026 with ChatGPT, Claude or Gemini, as a video with music for your stories.** Free, no sign-up, nothing to install.
 
-[**Open the web app**](https://crystalhawkxxx.github.io/chatrospectiva/) · [Leer en español](README.md)
+[**Copy the prompt**](PROMPT.md) · [Open the web app](https://crystalhawkxxx.github.io/chatrospectiva/) · [Leer en español](README.md)
 
-<img src="docs/ejemplo.gif" width="270" alt="Sample video made with invented data">
+<img src="docs/ejemplo-chat.gif" width="250" alt="Sample video made with the prompt and invented data">
 
-> The interface, the prompt and the video are in Spanish for now.
+> The prompt, the web app and the video are in Spanish for now.
 
 ## How it works
 
-1. Open the site on your phone or computer and pick your AI.
-2. Tap **Copiar prompt** and paste it into a new chat with your AI.
-3. Copy the reply, paste it into the site and tap **Crear mi vídeo**.
-4. Check the text, remove anything private, then tap **Descargar historia** (download) or **Compartir** (share).
+1. Open [the prompt](PROMPT.md) and copy it.
+2. Paste it into a new ChatGPT or Claude chat, on your phone or computer. It is designed for free accounts too.
+3. Wait a few minutes and download the video from the chat.
 
-Your AI needs memory or chat history turned on.
+The prompt includes a short Python program. The AI fills in your texts and runs it for you.
+
+**If your AI cannot make the video** (free limit reached, Gemini, Copilot), open the web app, copy its prompt and paste the reply back. Your browser makes the video instead, with 3D backgrounds.
 
 ## Can I trust the data?
 

@@ -3,6 +3,11 @@
 import { AppError } from './errors.js';
 
 export const ASSISTANTS = ['ChatGPT', 'Claude', 'Gemini', 'Copilot'];
+// Estas pueden ejecutar Python y devolver un archivo: usan PROMPT.md y entregan el vídeo en el propio chat.
+export const MAKES_VIDEO = ['ChatGPT', 'Claude'];
+
+// PROMPT.md es la única copia del prompt que crea el vídeo: se lee igual en GitHub y en la web.
+export const extractPrompt = (markdown) => markdown.replace(/\r\n/g, '\n').match(/^~~~text\n([\s\S]*?)\n~~~$/m)[1];
 
 export const PROMPT = `Quiero hacer un vídeo resumen de mi año 2026 contigo para publicarlo en mis redes. Usa lo que recuerdes de mí y de nuestros chats anteriores (memoria, historial e instrucciones personalizadas).
 
@@ -80,7 +85,7 @@ export const emptyAnswer = () => ({ topics: [], ...Object.fromEntries(ANSWER_FIE
 export function parseAnswer(pasted, assistant) {
   if (!pasted.trim()) throw new AppError('Falta pegar la respuesta.', `Copia la respuesta de ${assistant} y pégala en el recuadro.`);
   if (pasted.length > MAX_PASTE) throw new AppError('El texto pegado es demasiado largo.', 'Pega solo la última respuesta, no toda la conversación.');
-  if (pasted.includes('Responde SOLO con un bloque')) throw new AppError('Has pegado el prompt, no la respuesta.', `Pega el prompt en ${assistant} y trae aquí lo que te conteste.`);
+  if ((pasted.includes('Responde SOLO con un bloque') || pasted.includes('# FIN DE DATOS'))) throw new AppError('Has pegado el prompt, no la respuesta.', `Pega el prompt en ${assistant} y trae aquí lo que te conteste.`);
   const raw = parseLoose(pasted);
   if (!raw) throw new AppError('No encuentro el resumen en lo que has pegado.', RETRY);
   if (raw.sin_memoria === true) {

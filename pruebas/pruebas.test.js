@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { crc32, deflateRawSync } from 'node:zlib';
 import { createDemoDataset } from '../src/data/demo.js';
 import { buildModel } from '../src/data/edits.js';
-import { buildAnswerModel, parseAnswer, PROMPT } from '../src/data/prompt.js';
+import { buildAnswerModel, extractPrompt, parseAnswer, PROMPT } from '../src/data/prompt.js';
 import { readExport } from '../src/data/reader.js';
 import { computeStats, MONTHS, WEEKDAYS } from '../src/data/stats.js';
 import { topicMask } from '../src/data/topics.js';
@@ -177,4 +177,12 @@ test('las respuestas que no sirven explican qué hacer', () => {
   for (const [value, pattern] of [['', /Falta pegar/], [PROMPT, /pegado el prompt/], ['Hola, no puedo', /No encuentro/], ['{"sin_memoria": true}', /no puede ver/], ['{"temas": [], "palabra": 5}', /vacío/], ['x'.repeat(30000), /demasiado largo/]]) {
     assert.throws(() => parseAnswer(value, 'ChatGPT'), (e) => e.name === 'AppError' && pattern.test(e.message) && e.hint.length > 10);
   }
+});
+
+test('PROMPT.md: prompt completo, con sus datos vacíos y sin instalar nada en la web', () => {
+  const prompt = extractPrompt(read('../PROMPT.md').toString('utf8'));
+  for (const part of ['PASO 1', 'PASO 2', 'PASO 3', '# FIN DE DATOS', 'print("LISTO:"']) assert.ok(prompt.includes(part), part);
+  for (const name of ['PALABRA', 'PALABRA_MOTIVO', 'MOMENTO', 'PERFIL', 'PERFIL_FRASE', 'RETO']) assert.match(prompt, new RegExp(`^${name} = ""$`, 'm'));
+  for (const key of ['temas', 'palabra', 'palabra_motivo', 'momento', 'perfil', 'perfil_frase', 'reto_2027']) assert.ok(prompt.includes(key), key);
+  assert.throws(() => parseAnswer(prompt, 'ChatGPT'), /pegado el prompt/);
 });
