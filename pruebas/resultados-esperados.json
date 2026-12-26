@@ -1,0 +1,17 @@
+{
+  "Europe/Madrid": {
+    "conversations": 3, "myMessages": 6, "claudeMessages": 5, "activeDays": 5, "longestStreak": 3,
+    "favMonth": "marzo", "favWeekday": "martes", "favHour": 17,
+    "longestCount": 6, "longestTitle": "Aprender Python 🐍",
+    "topics": [{ "name": "Programación", "count": 3 }, { "name": "Cocina", "count": 3 }],
+    "profile": "Mente curiosa", "dataUntil": "6 de octubre de 2026"
+  },
+  "UTC": {
+    "conversations": 2, "myMessages": 5, "claudeMessages": 4, "activeDays": 4, "longestStreak": 3,
+    "favMonth": "marzo", "favWeekday": "martes", "favHour": 16,
+    "longestCount": 6, "longestTitle": "Aprender Python 🐍",
+    "topics": [],
+    "profile": "Mente curiosa", "dataUntil": "6 de octubre de 2026"
+  },
+  "avisos": { "conversations": 5, "emptyConversations": 1, "duplicates": 1, "invalidDates": 3, "emptyMessages": 1, "automatic": 1, "unknownSender": 1 }
+}

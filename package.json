@@ -1,0 +1,28 @@
+{
+  "name": "chatrospectiva",
+  "description": "Tu año con ChatGPT, Claude o Gemini en un vídeo con música para tus historias",
+  "license": "MIT",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "node --test pruebas/pruebas.test.js"
+  },
+  "dependencies": {
+    "@fontsource-variable/bricolage-grotesque": "6.0.0",
+    "mediabunny": "1.66.8",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "three": "0.188.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "6.4.0",
+    "vite": "8.4.6"
+  }
+}

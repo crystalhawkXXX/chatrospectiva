@@ -1,0 +1,45 @@
+[
+  {
+    "uuid": "conv-a", "name": "Receta de tortilla", "summary": "",
+    "created_at": "2025-12-31T22:30:00.000000Z", "updated_at": "2025-12-31T23:31:00.000000Z",
+    "account": { "uuid": "cuenta-ficticia" },
+    "chat_messages": [
+      { "uuid": "a1", "sender": "human", "created_at": "2025-12-31T22:30:00.000000Z", "text": "Todavía es 2025 en Madrid", "content": [{ "type": "text", "text": "Todavía es 2025 en Madrid" }], "attachments": [], "files": [] },
+      { "uuid": "a2", "sender": "human", "created_at": "2025-12-31T23:30:00.000000Z", "text": "", "content": [{ "type": "text", "text": "Dame una RECETA de tortilla" }], "attachments": [], "files": [] },
+      { "uuid": "a3", "sender": "assistant", "created_at": "2025-12-31T23:31:00.000000Z", "text": "", "content": [{ "type": "thinking", "thinking": "…" }, { "type": "text", "text": "Claro. <b>Huevos</b> y patatas." }], "attachments": [], "files": [] },
+      { "uuid": "a2", "sender": "human", "created_at": "2025-12-31T23:30:00.000000Z", "text": "", "content": [{ "type": "text", "text": "Dame una RECETA de tortilla" }], "attachments": [], "files": [] }
+    ]
+  },
+  {
+    "uuid": "conv-b", "name": "Aprender Python 🐍", "created_at": "2026-03-10T16:00:00.000000Z",
+    "chat_messages": [
+      { "uuid": "b1", "sender": "human", "created_at": "2026-03-10T16:00:00.000000Z", "content": [{ "type": "text", "text": "Explícame este código:\n```\nreceta = cocina(horno)\n```" }] },
+      { "uuid": "b2", "sender": "assistant", "created_at": "2026-03-10T16:01:00.000000Z", "content": [{ "type": "text", "text": "Es una llamada." }] },
+      { "uuid": "b3", "sender": "human", "created_at": "2026-03-11T16:10:00.000000Z", "content": [{ "type": "text", "text": "¿Y una FUNCIÓN en Python?" }] },
+      { "uuid": "b4", "sender": "assistant", "created_at": "2026-03-11T16:11:00.000000Z", "content": [{ "type": "text", "text": "Con def." }] },
+      { "uuid": "b5", "sender": "human", "created_at": "2026-03-12T16:20:00.000000Z", "content": [{ "type": "text", "text": "I found a bug" }] },
+      { "uuid": "b6", "sender": "assistant", "created_at": "2026-03-12T16:21:00.000000Z", "content": [{ "type": "text", "text": "Let's see." }] },
+      { "uuid": "b7", "sender": "human", "created_at": "2026-03-12T16:22:00.000000Z", "content": [{ "type": "tool_result", "content": "automático" }] },
+      { "uuid": "b8", "sender": "assistant", "created_at": "2026-03-12T16:23:00.000000Z", "text": "", "content": [] }
+    ]
+  },
+  {
+    "uuid": "conv-c", "name": "Creada en 2025, usada en 2026", "created_at": "2025-06-01T10:00:00.000000Z",
+    "chat_messages": [
+      { "uuid": "c0", "sender": "human", "created_at": "2025-06-01T10:00:00.000000Z", "text": "Hola" },
+      { "uuid": "c1", "sender": "human", "created_at": "2026-10-06T15:00:00.000000Z", "text": "Una receta de pan" },
+      { "uuid": "c2", "sender": "assistant", "created_at": "2026-10-06T15:01:00.000000Z", "text": "Harina y agua." },
+      { "uuid": "c3", "sender": "human", "created_at": "2026-10-06T15:05:00.000000Z", "text": "Otra para la cena" }
+    ]
+  },
+  { "uuid": "conv-d", "name": "Vacía", "created_at": "2026-04-01T10:00:00.000000Z", "chat_messages": [] },
+  {
+    "uuid": "conv-e",
+    "chat_messages": [
+      { "uuid": "e1", "sender": "human", "text": "Sin fecha" },
+      { "uuid": "e2", "sender": "human", "created_at": "fecha-mala", "text": "Fecha inválida" },
+      { "uuid": "e3", "sender": "human", "created_at": "2026-02-30T10:00:00Z", "text": "Día imposible" },
+      { "uuid": "e4", "sender": "system", "created_at": "2026-05-01T10:00:00Z", "text": "Remitente desconocido" }
+    ]
+  }
+]

@@ -1,0 +1,207 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createDemoDataset } from './data/demo.js';
+import { buildModel } from './data/edits.js';
+import { buildAnswerModel, emptyAnswer, parseAnswer } from './data/prompt.js';
+import { computeStats } from './data/stats.js';
+import AnswerEditor from './ui/AnswerEditor.jsx';
+import Editor from './ui/Editor.jsx';
+import Exporter from './ui/Exporter.jsx';
+import HowItWorks from './ui/HowItWorks.jsx';
+import Loader from './ui/Loader.jsx';
+import Preview from './ui/Preview.jsx';
+import PromptCard from './ui/PromptCard.jsx';
+import { detectFormats, exportVideo } from './video/exporter.js';
+import { planScenes } from './video/plan.js';
+import { Player } from './video/player.js';
+import { loadFonts } from './video/text.js';
+
+const LOCAL_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+const ZONES = [...new Set([LOCAL_ZONE, 'UTC', ...(Intl.supportedValuesOf?.('timeZone') ?? [])])];
+const PRIVATE = ['longestTitle']; // Con tus datos, el título empieza oculto.
+
+export default function App() {
+  const [source, setSource] = useState('none'); // none | prompt | file | demo | manual
+  const [mode, setMode] = useState('prompt'); // pestaña elegida: prompt | export
+  const [assistant, setAssistant] = useState('ChatGPT');
+  const [answer, setAnswer] = useState(null);
+  const [answerError, setAnswerError] = useState(null);
+  const [dataset, setDataset] = useState(null);
+  const [timeZone, setTimeZone] = useState(LOCAL_ZONE);
+  const [edits, setEdits] = useState({});
+  const [hidden, setHidden] = useState(() => new Set());
+  const [loading, setLoading] = useState(null);
+  const [loadError, setLoadError] = useState(null);
+  const [formats, setFormats] = useState(null);
+  const [formatId, setFormatId] = useState('');
+  const [job, setJob] = useState(null);
+  const [result, setResult] = useState(null);
+  const [exportError, setExportError] = useState(null);
+  const [playerState, setPlayerState] = useState({ time: 0, playing: false, preparing: false, muted: false, audioError: false, is3D: true });
+  const [fontsReady, setFontsReady] = useState(false);
+  const canvas = useRef(null);
+  const player = useRef(null);
+  const worker = useRef(null);
+  const abort = useRef(null);
+
+  const stats = useMemo(() => (dataset ? computeStats(dataset, timeZone) : null), [dataset, timeZone]);
+  const { model: statsModel, errors, topics, automaticProfile } = useMemo(() => buildModel({ stats, edits, hidden, isDemo: source === 'demo' }), [stats, edits, hidden, source]);
+  const model = useMemo(() => (source === 'prompt' ? buildAnswerModel(answer, assistant) : statsModel), [source, answer, assistant, statsModel]);
+  const plan = useMemo(() => planScenes(model), [model]);
+
+  useEffect(() => {
+    let alive = true;
+    player.current = new Player(canvas.current, setPlayerState);
+    player.current.emit();
+    loadFonts().catch(() => {}).then(() => alive && setFontsReady(true));
+    detectFormats().then((list) => {
+      if (!alive) return;
+      setFormats(list);
+      setFormatId(list[0]?.id ?? '');
+    });
+    return () => {
+      alive = false;
+      abort.current?.abort();
+      worker.current?.terminate();
+      player.current.dispose();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!fontsReady) return;
+    const p = player.current;
+    p.setContent(model, plan);
+    if (plan.scenes.length && p.time === 0) p.seek(2); // enseña la portada ya formada
+  }, [model, plan, fontsReady]);
+
+  // Un vídeo antiguo deja de valer en cuanto cambia el contenido.
+  useEffect(() => {
+    setResult(null);
+    setExportError(null);
+  }, [model]);
+  useEffect(() => () => result && URL.revokeObjectURL(result.url), [result]);
+
+  const start = useCallback((nextSource, data, hide = []) => {
+    setSource(nextSource);
+    setDataset(data);
+    setEdits({});
+    setHidden(new Set(hide));
+    setLoadError(null);
+    setAnswerError(null);
+    // En el móvil la vista previa aparece arriba al crear el resumen.
+    requestAnimationFrame(() => document.querySelector('.preview').scrollIntoView({ block: 'nearest' }));
+  }, []);
+
+  const stopWorker = () => {
+    worker.current?.terminate();
+    worker.current = null;
+    setLoading(null);
+  };
+
+  const openFiles = (files) => {
+    if (!files.length) return;
+    stopWorker();
+    setLoadError(null);
+    setLoading({ fraction: 0, conversations: 0 });
+    const w = new Worker(new URL('./data/worker.js', import.meta.url), { type: 'module' });
+    worker.current = w;
+    w.onmessage = ({ data }) => {
+      if (data.type === 'progress') return setLoading(data.progress);
+      stopWorker();
+      if (data.type === 'done') start('file', data.dataset, PRIVATE);
+      else setLoadError({ message: data.message, hint: data.hint });
+    };
+    w.onerror = () => {
+      stopWorker();
+      setLoadError({ message: 'El navegador se ha quedado sin recursos al leer el archivo.', hint: 'Cierra otras pestañas y prueba otra vez, o escribe las cifras a mano.' });
+    };
+    w.postMessage({ files });
+  };
+
+  const applyAnswer = (pasted) => {
+    try {
+      setAnswer(parseAnswer(pasted, assistant));
+      start('prompt', null);
+    } catch (error) {
+      setAnswerError({ message: error.message, hint: error.hint });
+    }
+  };
+  const fillByHand = () => {
+    setAnswer(emptyAnswer());
+    start('prompt', null);
+  };
+
+  const toggle = (key) => setHidden((old) => {
+    const next = new Set(old);
+    if (!next.delete(key)) next.add(key);
+    return next;
+  });
+
+  const download = async () => {
+    const controller = new AbortController();
+    abort.current = controller;
+    setResult(null);
+    setExportError(null);
+    setJob({ progress: 0 });
+    try {
+      const { blob, info, name } = await exportVideo({
+        player: player.current, format: formats.find((f) => f.id === formatId), signal: controller.signal, onProgress: (progress) => setJob({ progress }),
+      });
+      const url = URL.createObjectURL(blob);
+      setResult({ url, name, info, file: new File([blob], name, { type: blob.type }) });
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = name;
+      link.click();
+    } catch (error) {
+      if (error.name === 'AbortError') setExportError({ message: 'Exportación cancelada.', hint: 'No se ha descargado ningún archivo.' });
+      else setExportError({ message: error.message, hint: error.hint ?? '' });
+    } finally {
+      setJob(null);
+    }
+  };
+
+  const busy = Boolean(job);
+  const hasErrors = Object.keys(errors).length > 0;
+  return (
+    <>
+      <header>
+        <h1>Chatrospectiva</h1>
+        <p>Tu 2026 con ChatGPT, Claude o Gemini, en un vídeo con música para tus historias. Gratis, sin registro y sin subir tus datos.</p>
+      </header>
+      <main className={source === 'none' ? 'empty' : ''}>
+        <div className="steps">
+          <section className="card">
+            <h2>Crea tu resumen</h2>
+            <div className="tabs">
+              <button type="button" aria-pressed={mode === 'prompt'} disabled={busy} onClick={() => setMode('prompt')}>Con un prompt<small>Fácil, desde el móvil</small></button>
+              <button type="button" aria-pressed={mode === 'export'} disabled={busy} onClick={() => setMode('export')}>Con mis datos de Claude<small>Cifras exactas</small></button>
+            </div>
+            {mode === 'prompt'
+              ? <PromptCard assistant={assistant} disabled={busy} error={answerError} onAssistant={setAssistant} onAnswer={applyAnswer} onManual={fillByHand} />
+              : <Loader source={source} dataset={dataset} stats={stats} loading={loading} error={loadError} disabled={busy} onFiles={openFiles} onCancel={stopWorker} onManual={() => start('manual', null)} />}
+            <button type="button" className="link" disabled={busy} onClick={() => start('demo', createDemoDataset())}>Ver un ejemplo con datos ficticios</button>
+            {source === 'demo' && <p className="note">Estás viendo datos ficticios. El vídeo lleva la marca «DEMO» en todas las escenas.</p>}
+          </section>
+          {source !== 'none' && (
+            <>
+              {(source === 'file' || source === 'demo') && (
+                <section className="card">
+                  <label className="stack">Zona horaria
+                    <select value={timeZone} disabled={busy} onChange={(e) => setTimeZone(e.target.value)}>{ZONES.map((z) => <option key={z}>{z}</option>)}</select>
+                  </label>
+                  {model.dataUntil && <p>{source === 'demo' ? 'Datos ficticios' : 'Hay datos de 2026'} hasta el {model.dataUntil}.</p>}
+                </section>
+              )}
+              {source === 'prompt' ? <AnswerEditor answer={answer} disabled={busy} onChange={setAnswer} /> : <Editor stats={stats} automaticProfile={automaticProfile} topics={topics} edits={edits} errors={errors} hidden={hidden} disabled={busy} onEdit={(key, value) => setEdits((old) => ({ ...old, [key]: value }))} onToggle={toggle} onReset={() => setEdits({})} />}
+              <Exporter formats={formats} formatId={formatId} onFormat={setFormatId} job={job} result={result} error={exportError} ready={fontsReady && plan.scenes.length > 0 && !hasErrors} onExport={download} onCancel={() => abort.current?.abort()} />
+              {hasErrors && <p className="note">Corrige o restablece los campos marcados para poder descargar.</p>}
+            </>
+          )}
+          {source !== 'none' && source !== 'prompt' && <HowItWorks timeZone={timeZone} />}
+        </div>
+        <Preview canvasRef={canvas} player={player} state={playerState} plan={plan} locked={busy} />
+      </main>
+      <footer>Proyecto independiente y no oficial, sin relación con OpenAI, Anthropic, Google, Microsoft ni Spotify.</footer>
+    </>
+  );
+}

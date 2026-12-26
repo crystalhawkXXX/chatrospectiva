@@ -1,0 +1,143 @@
+// Une lo calculado con las ediciones manuales, valida y quita lo oculto antes de llegar al vídeo.
+import { chooseProfile, PROFILES } from './profile.js';
+import { EMPTY_MODEL } from './prompt.js';
+import { DAYS_IN_YEAR, dayLabel, MAX_TOPICS, MONTHS, WEEKDAYS } from './stats.js';
+
+const hourName = (h) => `${h}:00–${h}:59`;
+const names = (list) => list.map((label, value) => ({ value, label }));
+
+export const FIELDS = [
+  { key: 'conversations', label: 'Conversaciones con mensajes de 2026', type: 'int' },
+  { key: 'myMessages', label: 'Mis mensajes', type: 'int' },
+  { key: 'claudeMessages', label: 'Respuestas de Claude', type: 'int' },
+  { key: 'activeDays', label: 'Días activos', type: 'int', max: DAYS_IN_YEAR },
+  { key: 'longestStreak', label: 'Racha más larga (días)', type: 'int', max: DAYS_IN_YEAR },
+  { key: 'favMonth', label: 'Mes favorito', type: 'choice', options: names(MONTHS) },
+  { key: 'favWeekday', label: 'Día favorito', type: 'choice', options: names(WEEKDAYS) },
+  { key: 'favHour', label: 'Hora favorita', type: 'choice', options: Array.from({ length: 24 }, (_, h) => ({ value: h, label: hourName(h) })) },
+  { key: 'longestCount', label: 'Mensajes de la conversación más larga', type: 'int' },
+  { key: 'longestTitle', label: 'Título de la conversación más larga', type: 'text' },
+  { key: 'profile', label: 'Perfil', type: 'choice', options: PROFILES.map((p) => ({ value: p.id, label: p.name })) },
+];
+
+const MAX_INT = 9999999;
+const has = (v) => v !== null && v !== undefined && v !== '';
+
+function parseField(field, raw) {
+  if (field.type === 'text') return { value: String(raw).trim().slice(0, 200) };
+  if (field.type === 'choice') {
+    const option = field.options.find((o) => String(o.value) === String(raw));
+    return option ? { value: option.value } : { error: 'Elige una opción de la lista.' };
+  }
+  if (!/^\d+$/.test(String(raw).trim())) return { error: 'Escribe un número entero, sin signo ni decimales.' };
+  const value = Number(raw);
+  const max = field.max ?? MAX_INT;
+  return value > max ? { error: `El máximo es ${max.toLocaleString('es-ES')}.` } : { value };
+}
+
+const total = (v) => (has(v.myMessages) && has(v.claudeMessages) ? v.myMessages + v.claudeMessages : null);
+
+// Relaciones que deben cumplirse: [campos implicados, comprobación, explicación]
+const RULES = [
+  [['longestStreak', 'activeDays'], (v) => v.longestStreak <= v.activeDays, 'La racha no puede superar los días activos.'],
+  [['activeDays', 'longestStreak'], (v) => v.activeDays === 0 || v.longestStreak > 0, 'Con días activos, la racha es de 1 como mínimo.'],
+  [['activeDays', 'myMessages'], (v) => v.activeDays <= v.myMessages, 'No puede haber más días activos que mensajes míos.'],
+  [['myMessages', 'activeDays'], (v) => v.myMessages === 0 || v.activeDays > 0, 'Con mensajes míos, hay al menos 1 día activo.'],
+  [['conversations', 'myMessages', 'claudeMessages'], (v) => v.conversations <= total(v), 'No puede haber más conversaciones que mensajes.'],
+  [['conversations', 'myMessages', 'claudeMessages'], (v) => total(v) === 0 || v.conversations > 0, 'Con mensajes, hay al menos 1 conversación.'],
+  [['longestCount', 'myMessages', 'claudeMessages'], (v) => v.longestCount <= total(v), 'La conversación más larga no puede superar el total de mensajes.'],
+];
+
+// Devuelve los valores finales y los errores. Una edición con error no se aplica.
+export function applyEdits(stats, edits) {
+  const errors = {};
+  const accepted = {};
+  for (const field of FIELDS) {
+    if (!has(edits[field.key])) continue;
+    const { value, error } = parseField(field, edits[field.key]);
+    if (error) errors[field.key] = error;
+    else accepted[field.key] = value;
+  }
+
+  let topics = stats?.topics ?? [];
+  if (edits.topics) {
+    const seen = new Set();
+    const rows = [];
+    edits.topics.forEach((row, i) => {
+      const name = row.name.trim();
+      const count = String(row.count).trim();
+      if (!name && !count) return;
+      if (!name) errors.topics = `Falta el nombre del tema ${i + 1}.`;
+      else if (!/^\d+$/.test(count) || Number(count) < 1 || Number(count) > MAX_INT) errors.topics = `Escribe cuántos mensajes tiene el tema ${i + 1} (un entero mayor que 0).`;
+      else if (seen.has(name.toLowerCase())) errors.topics = `El tema ${i + 1} está repetido.`;
+      seen.add(name.toLowerCase());
+      rows.push({ id: `manual-${i}`, name: name.slice(0, 60), count: Number(count) });
+    });
+    if (!errors.topics) topics = rows.sort((a, b) => b.count - a.count);
+  }
+
+  // Descarta las ediciones que se contradicen, hasta que todo encaja.
+  let values;
+  for (let changed = true; changed;) {
+    changed = false;
+    values = Object.fromEntries(FIELDS.map(({ key }) => [key, accepted[key] ?? stats?.[key] ?? null]));
+    for (const [keys, isValid, message] of RULES) {
+      if (!keys.every((k) => has(values[k])) || isValid(values)) continue;
+      for (const key of keys.filter((k) => k in accepted)) {
+        errors[key] = message;
+        delete accepted[key];
+        changed = true;
+      }
+      if (changed) break;
+    }
+  }
+
+  if (edits.topics && !errors.topics && has(values.myMessages) && topics.some((t) => t.count > values.myMessages)) {
+    errors.topics = 'Un tema no puede tener más mensajes que el total de mensajes míos.';
+    topics = stats?.topics ?? [];
+  }
+  return { values, topics, errors, edited: new Set(Object.keys(accepted)) };
+}
+
+// Lo único que recibe el vídeo. Lo oculto se elimina aquí, así que no puede dibujarse.
+export function buildModel({ stats, edits, hidden, isDemo }) {
+  const { values, topics, errors, edited } = applyEdits(stats, edits);
+  const show = (key) => !hidden.has(key);
+  const positive = (key) => (show(key) && values[key] > 0 ? values[key] : null);
+  const choice = (key) => (show(key) && has(values[key]) ? values[key] : null);
+
+  const profileInput = { ...values, topics: topics.length };
+  const automatic = chooseProfile(profileInput, stats?.habits ?? null);
+  const manual = PROFILES.find((p) => p.id === values.profile);
+  const profile = manual ?? automatic;
+  // Con «mis mensajes» editado, los porcentajes de hábitos dejarían de cuadrar: se omite el motivo.
+  // También se omite si revelaría una cifra oculta.
+  const revealsHidden = (profile?.id === 'marathon' && !show('longestStreak')) || (profile?.id === 'deep' && !show('longestCount'));
+  const withReason = profile && !manual && !edited.has('myMessages') && !revealsHidden;
+
+  const visibleTopics = show('topics') ? topics.filter((t) => show(`topic:${t.id}`)).slice(0, MAX_TOPICS) : [];
+  const hour = choice('favHour');
+  const daysIntact = ['activeDays', 'longestStreak'].every((k) => show(k) && !edited.has(k));
+
+  const model = {
+    ...EMPTY_MODEL,
+    isDemo: Boolean(isDemo),
+    conversations: positive('conversations'),
+    myMessages: positive('myMessages'),
+    claudeMessages: positive('claudeMessages'),
+    activeDays: positive('activeDays'),
+    longestStreak: positive('longestStreak'),
+    month: choice('favMonth') === null ? null : MONTHS[values.favMonth],
+    weekday: choice('favWeekday') === null ? null : WEEKDAYS[values.favWeekday],
+    hour,
+    longestCount: positive('longestCount'),
+    longestTitle: show('longestTitle') && positive('longestCount') ? values.longestTitle || '' : '',
+    topics: visibleTopics.map(({ name, count }) => ({ name, count })),
+    profile: profile && show('profile') ? { name: profile.name, tagline: profile.tagline, reason: withReason ? profile.reason(profileInput, stats?.habits) : '' } : null,
+    dataUntil: stats ? dayLabel(stats.lastDay) : null,
+    // Las figuras 3D solo usan datos reales si la cifra a la que acompañan es visible y no está editada.
+    daily: stats && daysIntact ? stats.daily : null,
+    hours: stats && hour !== null && !edited.has('favHour') ? stats.hours : null,
+  };
+  return { model, errors, values, topics, automaticProfile: automatic?.id ?? null };
+}

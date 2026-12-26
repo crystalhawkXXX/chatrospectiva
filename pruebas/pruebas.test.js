@@ -1,0 +1,180 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { crc32, deflateRawSync } from 'node:zlib';
+import { createDemoDataset } from '../src/data/demo.js';
+import { buildModel } from '../src/data/edits.js';
+import { buildAnswerModel, parseAnswer, PROMPT } from '../src/data/prompt.js';
+import { readExport } from '../src/data/reader.js';
+import { computeStats, MONTHS, WEEKDAYS } from '../src/data/stats.js';
+import { topicMask } from '../src/data/topics.js';
+import { contrast, SCENES, SHADE } from '../src/video/palette.js';
+import { planScenes } from '../src/video/plan.js';
+
+const read = (name) => readFileSync(new URL(name, import.meta.url));
+const fixture = read('./conversations-prueba.json');
+const expected = JSON.parse(read('./resultados-esperados.json'));
+const file = (data, name = 'conversations.json') => new File([data], name);
+const load = (data, name) => readExport([file(data, name)]);
+const model = (stats, edits = {}, hidden = []) => buildModel({ stats, edits, hidden: new Set(hidden), isDemo: false });
+
+function zip(entries) {
+  const parts = [];
+  const directory = [];
+  let offset = 0;
+  for (const [name, content] of entries) {
+    const raw = Buffer.from(content);
+    const packed = deflateRawSync(raw);
+    const label = Buffer.from(name);
+    const local = Buffer.alloc(30);
+    local.writeUInt32LE(0x04034b50, 0);
+    local.writeUInt16LE(8, 8);
+    local.writeUInt16LE(label.length, 26);
+    const central = Buffer.alloc(46);
+    central.writeUInt32LE(0x02014b50, 0);
+    central.writeUInt16LE(8, 10);
+    central.writeUInt32LE(crc32(raw), 16);
+    central.writeUInt32LE(packed.length, 20);
+    central.writeUInt32LE(raw.length, 24);
+    central.writeUInt16LE(label.length, 28);
+    central.writeUInt32LE(offset, 42);
+    parts.push(local, label, packed);
+    directory.push(central, label);
+    offset += 30 + label.length + packed.length;
+  }
+  const index = Buffer.concat(directory);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt16LE(entries.length, 8);
+  end.writeUInt16LE(entries.length, 10);
+  end.writeUInt32LE(index.length, 12);
+  end.writeUInt32LE(offset, 16);
+  return Buffer.concat([...parts, index, end]);
+}
+
+for (const zone of ['Europe/Madrid', 'UTC']) {
+  test(`las cifras del archivo de prueba coinciden (${zone})`, async () => {
+    const stats = computeStats(await load(fixture), zone);
+    const { model: m } = model(stats);
+    const want = expected[zone];
+    for (const key of ['conversations', 'myMessages', 'claudeMessages', 'activeDays', 'longestStreak', 'favHour', 'longestCount', 'longestTitle']) assert.equal(stats[key], want[key], key);
+    assert.equal(MONTHS[stats.favMonth], want.favMonth);
+    assert.equal(WEEKDAYS[stats.favWeekday], want.favWeekday);
+    assert.deepEqual(m.topics, want.topics);
+    assert.equal(m.profile.name, want.profile);
+    assert.equal(m.dataUntil, want.dataUntil);
+  });
+}
+
+test('los avisos del archivo de prueba coinciden', async () => {
+  const { report } = await load(fixture);
+  for (const [key, value] of Object.entries(expected.avisos)) assert.equal(report[key], value, key);
+});
+
+test('un ZIP, varios ZIP repetidos y el JSON suelto dan lo mismo', async () => {
+  const data = zip([['users.json', '[]'], ['datos/conversations.json', fixture]]);
+  const one = computeStats(await load(data, 'a.zip'), 'UTC');
+  const two = computeStats(await readExport([file(data, 'a.zip'), file(data, 'b.zip')]), 'UTC');
+  assert.deepEqual(one, computeStats(await load(fixture), 'UTC'));
+  assert.deepEqual(two, one);
+});
+
+test('el lector por trozos funciona con cualquier corte, incluso dentro de una tilde', async () => {
+  const { streamJson } = await import('../src/data/jsonStream.js');
+  const items = [];
+  async function* bytes() { for (const b of fixture) yield Uint8Array.of(b); }
+  for await (const { item } of streamJson(bytes())) items.push(item);
+  assert.deepEqual(items, JSON.parse(fixture));
+});
+
+test('los archivos incorrectos dan un mensaje claro con una salida', async () => {
+  const good = zip([['conversations.json', fixture]]);
+  const damaged = Buffer.from(good);
+  damaged[60] ^= 0xff;
+  const cases = [
+    [fixture.subarray(0, 900), 'c.json', /termina antes de tiempo/],
+    ['[{"uuid": tal cual}]', 'c.json', /mal formado/],
+    ['[{} {}]', 'c.json', /falta una coma/],
+    ['hola', 'c.json', /mal formado/],
+    ['', 'c.json', /vacío/],
+    ['   ', 'c.json', /vacío/],
+    ['[{"email_address":"x"}]', 'users.json', /no reconozco conversaciones/],
+    ['{"data_files":[]}', 'manifest.json', /solo un índice/],
+    [good.subarray(0, 300), 'a.zip', /dañado/],
+    [damaged, 'a.zip', /dañado|mal formado/],
+    ['no soy un zip', 'a.zip', /no es un ZIP válido/],
+    [zip([['users.json', '[]']]), 'a.zip', /no contiene conversations\.json/],
+  ];
+  for (const [data, name, pattern] of cases) {
+    await assert.rejects(load(data, name), (e) => {
+      assert.equal(e.name, 'AppError', String(e));
+      assert.match(e.message, pattern);
+      assert.ok(e.hint.length > 10);
+      return true;
+    });
+  }
+});
+
+test('sin mensajes de 2026 no hay cifras ni escenas', async () => {
+  const old = '[{"uuid":"x","chat_messages":[{"uuid":"1","sender":"human","created_at":"2024-01-01T00:00:00Z","text":"hola"}]}]';
+  for (const data of ['[]', old]) {
+    const stats = computeStats(await load(data), 'UTC');
+    assert.equal(stats, null);
+    assert.equal(planScenes(model(stats).model).scenes.length, 0);
+  }
+});
+
+test('los temas ignoran mayúsculas, tildes, plurales y código', () => {
+  assert.equal(topicMask('FUNCIÓN'), topicMask('funciones'));
+  assert.notEqual(topicMask('Recetas'), 0);
+  assert.equal(topicMask('de la que y the ```python bug``` `react`'), 0);
+});
+
+test('las ediciones mandan, se validan y lo oculto no llega al modelo', async () => {
+  const stats = computeStats(await load(fixture), 'Europe/Madrid');
+  assert.equal(model(stats, { myMessages: '50' }).model.myMessages, 50);
+  for (const edits of [{ myMessages: '-3' }, { myMessages: '2.5' }, { longestStreak: '6' }, { activeDays: '7' }, { activeDays: '400' }, { conversations: '99' }, { longestCount: '12' }]) {
+    const result = model(stats, edits);
+    assert.equal(Object.keys(result.errors).length, 1, JSON.stringify(edits));
+    assert.deepEqual(result.model, model(stats).model);
+  }
+  const hidden = model(stats, {}, ['longestTitle', 'topic:code']).model;
+  assert.ok(!JSON.stringify(hidden).includes('Python'));
+  assert.ok(!JSON.stringify(hidden).includes('Programación'));
+  assert.equal(model(null, { myMessages: '10', activeDays: '4' }).model.activeDays, 4);
+});
+
+test('el vídeo dura menos de 60 s, respeta los cortes de 15 s y nunca pasa de 8 escenas', () => {
+  const stats = computeStats(createDemoDataset(), 'UTC');
+  const plan = planScenes(model(stats).model);
+  assert.equal(plan.scenes.length, 8);
+  assert.ok(plan.duration <= 60);
+  for (let cut = 15; cut < plan.duration; cut += 15) assert.ok(plan.scenes.some((s) => s.start === cut));
+  const small = planScenes(model(null, { myMessages: '3' }).model);
+  assert.deepEqual(small.scenes.map((s) => s.kind), ['intro', 'messages', 'profile', 'summary']);
+});
+
+test('el contraste entre texto y cualquier color de fondo es de 4,5:1 o más', () => {
+  for (const [name, s] of Object.entries(SCENES)) {
+    for (const color of [...s.background, ...s.shapes, ...(name === 'days' ? [s.accent] : [])]) {
+      for (const shade of [1, SHADE]) assert.ok(contrast(s.text, color, shade) >= 4.5, `${name} ${color} ${contrast(s.text, color, shade).toFixed(2)}`);
+    }
+  }
+});
+
+test('la respuesta de la IA se entiende aunque venga con adornos, y no arrastra campos extra', () => {
+  const json = '{"sin_memoria": false, "temas": ["Recetas", "Inglés", "Excel"], "palabra": "constancia", "palabra_motivo": "Porque sí", "momento": "Un menú", "perfil": "Chef de hojas", "perfil_frase": "Todo cabe", "reto_2027": "Cocinar", "mensajes": 999}';
+  const variants = [json, '```json\n' + json + '\n```', `¡Claro! Aquí tienes:\n${json}\n¿Algo más?`, json.replaceAll('"', '\u201d'), json.replace('}', ',}')];
+  for (const variant of variants) {
+    const m = buildAnswerModel(parseAnswer(variant, 'ChatGPT'), 'ChatGPT');
+    assert.deepEqual(m.topics.map((t) => t.name), ['Recetas', 'Inglés', 'Excel']);
+    assert.ok(!JSON.stringify(m).includes('999'));
+    assert.deepEqual(planScenes(m).scenes.map((s) => s.kind), ['intro', 'topics', 'word', 'highlight', 'profile', 'goal', 'summary']);
+  }
+});
+
+test('las respuestas que no sirven explican qué hacer', () => {
+  for (const [value, pattern] of [['', /Falta pegar/], [PROMPT, /pegado el prompt/], ['Hola, no puedo', /No encuentro/], ['{"sin_memoria": true}', /no puede ver/], ['{"temas": [], "palabra": 5}', /vacío/], ['x'.repeat(30000), /demasiado largo/]]) {
+    assert.throws(() => parseAnswer(value, 'ChatGPT'), (e) => e.name === 'AppError' && pattern.test(e.message) && e.hint.length > 10);
+  }
+});
