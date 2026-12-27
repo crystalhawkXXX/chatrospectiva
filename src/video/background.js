@@ -276,7 +276,7 @@ export class Background3D {
 
   // Un sol (o una luna) con 24 rayos: uno por hora, tan largo como los mensajes enviados.
   moment(t, { toys }, model) {
-    this.group(0, HERO_Y - 0.25, 0.3, -0.12, Math.sin(t * 0.7) * 0.2, 0);
+    this.group(0, HERO_Y - 0.12, 0.3, -0.12, Math.sin(t * 0.7) * 0.2, 0, 0.86); // la barra más larga cabe en cualquier dirección
     const max = model.hours ? Math.max(...model.hours) : 1;
     const beat = 1 + 0.05 * pulse(t);
     const rise = spring((t - 0.1) * 0.9);
