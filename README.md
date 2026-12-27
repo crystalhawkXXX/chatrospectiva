@@ -11,7 +11,7 @@ Gratis, sin registro y sin instalar nada.</p>
 
 <p align="center"><sub>Ejemplo con datos inventados. El vídeo real lleva música y va a 30 fps.</sub></p>
 
-Si subes tus datos de **Claude**, el vídeo cambia de estilo: arcilla sobre papel, con datos y animaciones propios.
+Si subes tus datos de **Claude**, el vídeo cambia de estilo: arcilla sobre papel, con su propio color y letra.
 
 <p align="center">
   <img src="docs/ejemplo-claude.gif" width="270" alt="Vídeo de ejemplo de la edición Claude, en arcilla y con datos inventados: libros apilados, engranajes, una lupa que busca y un objeto para cada tema">
@@ -48,12 +48,13 @@ El mismo prompt sirve para ChatGPT, pero **con la cuenta gratis no es fiable**: 
 
 ChatGPT y Claude te dejan descargar tus conversaciones, también con la cuenta gratis. La web las lee en tu dispositivo, sin enviarlas a ningún sitio, y cuenta tus mensajes, días activos, racha y hora favorita.
 
-La exportación de Claude trae más detalles, así que su vídeo también puede mostrar:
+Si la exportación trae los datos, el vídeo también muestra:
 
 - cuánto duró vuestra charla más larga y qué te habría dado tiempo a hacer;
-- cuánto tiempo pasó pensando y cuántas veces buscó en internet;
+- cuánto tiempo pasó pensando y cuánto consultó internet;
 - cuántas palabras te escribió, comparadas con un libro;
-- cuántas veces te dio la razón y cuántas rayas largas (—) usó.
+- cuántas veces te dio la razón y cuántas rayas largas (—) usó;
+- solo con ChatGPT: imágenes creadas, mensajes de voz y emojis, con su favorito.
 
 Puedes corregir u ocultar cada dato antes de crear el vídeo.
 
@@ -159,6 +160,7 @@ npm run build   # genera la web en dist/
 | `pruebas/` | Datos de prueba ficticios y sus resultados esperados |
 
 - El prompt que crea el vídeo está en `PROMPT.md`; la web lo lee de ahí. El que solo pide los textos está en `src/data/prompt.js`.
+- Los datos curiosos de ChatGPT siguen el formato que usa [chatgpt-exporter](https://github.com/pionxzh/chatgpt-exporter). Están probados con archivos ficticios, no con una exportación real.
 - Si deja de leerse un ZIP, mira `src/data/fieldMap.js`: ni OpenAI ni Anthropic documentan esos campos y pueden cambiar.
 - Si algo falla, abre una incidencia con el mensaje de error y tu navegador, **sin pegar tus conversaciones**.
 

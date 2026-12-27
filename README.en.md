@@ -17,7 +17,7 @@
 ## Can I trust the data?
 
 - **Prompt mode** (ChatGPT, Claude, Gemini, Copilot) shows topics, a word and a moment of the year, a profile and a challenge. It is what the AI remembers and it can be wrong. It never asks for numbers, because an AI cannot count your chats and would make them up.
-- **Export mode** reads the ZIP from your ChatGPT or Claude data export and calculates messages, active days, streaks and more. Claude exports hold extra detail, so they get their own clay look, plus your longest chat, time spent thinking, web searches and how often it told you that you were right. Free accounts can export too. ChatGPT can take up to 7 days to send it.
+- **Export mode** reads the ZIP from your ChatGPT or Claude data export and calculates messages, active days, streaks and more. It can also show your longest chat, time spent thinking, web use and how often it told you that you were right, plus images, voice messages and emojis for ChatGPT. Claude videos get their own clay look. Free accounts can export too. ChatGPT can take up to 7 days to send it.
 
 ## Privacy
 

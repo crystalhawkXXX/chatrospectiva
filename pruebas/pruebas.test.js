@@ -165,7 +165,7 @@ test('las ediciones mandan, se validan y lo oculto no llega al modelo', async ()
 });
 
 test('el vídeo dura menos de 60 s y siempre hay un cambio de escena cada 15 s', () => {
-  for (const [assistant, scenes] of [['ChatGPT', 8], ['Claude', 11]]) {
+  for (const [assistant, scenes] of [['ChatGPT', 11], ['Claude', 11]]) {
     const { model: m } = buildModel({ stats: computeStats(createDemoDataset(assistant), 'UTC'), edits: {}, hidden: new Set(), isDemo: true, assistant });
     for (let n = 0; n <= 6; n++) {
       // Se van quitando datos: el reparto tiene que cuadrar con cualquier número de escenas.
@@ -205,7 +205,8 @@ test('datos curiosos de Claude: tiempo, pensando, búsquedas, razón y rayas', a
   assert.ok(planScenes(none).scenes.every((s) => !['thinking', 'searches', 'tics'].includes(s.kind)));
   assert.equal(claude([], { talkMinutes: '90' }).talkDetail, null); // el detalle calculado no acompaña a un dato editado
   const other = buildModel({ stats, edits: {}, hidden: new Set(), isDemo: false, assistant: 'ChatGPT' }).model;
-  assert.equal(other.thinkMinutes, null);
+  assert.deepEqual([other.thinkMinutes, other.searches], [5, null]); // «searches» solo existe en Claude
+  assert.equal(buildModel({ stats, edits: {}, hidden: new Set(), isDemo: false, assistant: 'Gemini' }).model.thinkMinutes, null);
 });
 
 test('las comparaciones no exageran y tienen su figura', () => {
@@ -318,6 +319,29 @@ test('ChatGPT: cuenta solo lo visible, en un JSON, en partes y en un ZIP dentro 
     assert.equal(computeStats(data, 'Europe/Madrid').activeDays, 3);
     assert.equal(buildModel({ stats, edits: {}, hidden: new Set(), assistant: data.assistant }).model.assistant, 'ChatGPT');
   }
+});
+
+test('ChatGPT: pensando, imágenes, voz, internet y emojis', async () => {
+  const picture = (metadata) => ({ content_type: 'image_asset_pointer', metadata });
+  const recap = (time, seconds) => node('assistant', time, [], { content: { content_type: 'reasoning_recap', content: 'Thought' }, metadata: { finished_duration_sec: seconds } });
+  const media = (role, time, ...parts) => node(role, time, [], { content: { content_type: 'multimodal_text', parts } });
+  const nodes = [
+    media('user', '2026-05-01T10:00:00Z', picture({ dalle: null }), 'Mejora esta foto'), // subida por mí: no cuenta como creada
+    recap('2026-05-01T10:00:05Z', 90),
+    media('tool', '2026-05-01T10:01:00Z', picture({ dalle: { gen_id: 'x' } })),
+    media('tool', '2026-05-01T10:01:10Z', picture({})), // captura de una herramienta
+    media('user', '2026-05-01T10:02:00Z', { content_type: 'audio_transcription', text: 'Gracias' }),
+    node('assistant', '2026-05-01T10:03:00Z', ['¡Tienes razón! 🚀 ✅ 🚀 © 1'], { metadata: { content_references: [{ type: 'grouped_webpages', items: [] }] } }),
+    node('assistant', '2026-05-01T10:04:00Z', ['Vale ✔️'], { metadata: { content_references: [{ type: 'file' }], search_result_groups: [] } }),
+    recap('2025-05-01T10:00:05Z', 600),
+    recap('2026-05-01T10:00:06Z', 90000), // duración imposible
+  ];
+  const data = await load(JSON.stringify([chat('x', 'X', nodes), chat('x', 'X', nodes)])); // repetida: no se duplica
+  const stats = computeStats(data, 'UTC');
+  const want = { thinkMinutes: 2, images: 1, voice: 1, webAnswers: 1, emojis: 4, emojiTop: '🚀', rightCount: 1, thanks: 1, talkMinutes: 4, myMessages: 2, claudeMessages: 2 };
+  for (const [key, value] of Object.entries(want)) assert.equal(stats[key], value, key);
+  const { model: m } = buildModel({ stats, edits: {}, hidden: new Set(['emojis']), isDemo: false, assistant: 'ChatGPT' });
+  assert.deepEqual([m.emojis, m.emojiTop, m.images], [null, null, 1]);
 });
 
 test('ChatGPT: avisa si falta una parte y no mezcla dos IA', async () => {

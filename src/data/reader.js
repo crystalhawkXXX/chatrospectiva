@@ -1,7 +1,7 @@
 // Convierte los archivos de la exportación en un «dataset» compacto, sin guardar el texto de los mensajes.
 import { AppError } from './errors.js';
 import { CHATGPT_MAP, FIELD_MAP, mapConversation, mapMessage, pick } from './fieldMap.js';
-import { EXTRAS, readExtras } from './extras.js';
+import { EXTRAS, readEmojis, readExtras } from './extras.js';
 import { streamJson } from './jsonStream.js';
 import { topicMask } from './topics.js';
 import { isZip, listZip, readZipEntry } from './zip.js';
@@ -55,6 +55,8 @@ function createDataset() {
     topics: [],
     titles: [],
     extras: Object.fromEntries(EXTRAS.map((key) => [key, []])),
+    emojis: [], // por mensaje: [emoji, emoji…] o null
+    hidden: { times: [], thinking: [], images: [] }, // pasos internos de ChatGPT: cuánto pensó y qué imágenes creó
     report: {
       files: [], conversations: 0, emptyConversations: 0, messages: 0, duplicates: 0, invalidDates: 0,
       emptyMessages: 0, automatic: 0, unknownSender: 0, withoutId: 0, unrecognized: 0, missingParts: 0,
@@ -66,6 +68,7 @@ function createCollector() {
   const data = createDataset();
   const conversations = new Map();
   const messageIds = new Set();
+  const hiddenIds = new Set();
   const { report } = data;
 
   function add(raw) {
@@ -90,6 +93,12 @@ function createCollector() {
     for (const rawMessage of conversation.messages) {
       const message = mapMessage(rawMessage, conversation.assistant);
       report.messages++;
+      if (message?.hidden && message.time >= FROM && message.time < TO && !hiddenIds.has(message.id)) {
+        if (message.id !== null) hiddenIds.add(message.id);
+        data.hidden.times.push(message.time);
+        data.hidden.thinking.push(message.hidden.thinking);
+        data.hidden.images.push(message.hidden.images);
+      }
       if (message?.automatic) { report.automatic++; continue; }
       if (!message || message.who === -1) { report.unknownSender++; continue; }
       if (message.id !== null && messageIds.has(message.id)) { report.duplicates++; continue; }
@@ -104,6 +113,7 @@ function createCollector() {
       data.topics.push(message.who === 0 ? topicMask(message.text) : 0);
       const extras = readExtras(message);
       for (const key of EXTRAS) data.extras[key].push(extras[key]);
+      data.emojis.push(extras.emojis ? readEmojis(message.text) : null);
     }
     return true;
   }

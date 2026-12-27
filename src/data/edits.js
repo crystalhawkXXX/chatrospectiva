@@ -6,6 +6,10 @@ import { DAYS_IN_YEAR, dayLabel, MAX_TOPICS, MONTHS, WEEKDAYS } from './stats.js
 const hourName = (h) => `${h}:00–${h}:59`;
 const names = (list) => list.map((label, value) => ({ value, label }));
 
+const BOTH = ['Claude', 'ChatGPT'];
+const GPT = ['ChatGPT'];
+
+// only: IA cuya exportación trae ese dato
 export const FIELDS = [
   { key: 'conversations', label: 'Conversaciones con mensajes de 2026', type: 'int' },
   { key: 'myMessages', label: 'Mis mensajes', type: 'int' },
@@ -17,14 +21,18 @@ export const FIELDS = [
   { key: 'favHour', label: 'Hora favorita', type: 'choice', options: Array.from({ length: 24 }, (_, h) => ({ value: h, label: hourName(h) })) },
   { key: 'longestCount', label: 'Mensajes de la conversación más larga', type: 'int' },
   { key: 'longestTitle', label: 'Título de la conversación más larga', type: 'text' },
-  { key: 'talkMinutes', label: 'Charla de más tiempo (minutos)', type: 'int', only: 'Claude' },
-  { key: 'claudeWords', label: 'Palabras que me escribió', type: 'int', only: 'Claude', max: 999999999 },
-  { key: 'thinkMinutes', label: 'Tiempo que pasó pensando (minutos)', type: 'int', only: 'Claude' },
-  { key: 'searches', label: 'Búsquedas en la web', type: 'int', only: 'Claude' },
-  { key: 'pages', label: 'Páginas web abiertas', type: 'int', only: 'Claude' },
-  { key: 'rightCount', label: 'Veces que me dio la razón', type: 'int', only: 'Claude' },
-  { key: 'dashes', label: 'Rayas largas (—) que usó', type: 'int', only: 'Claude' },
-  { key: 'thanks', label: 'Mensajes en los que le di las gracias', type: 'int', only: 'Claude' },
+  { key: 'talkMinutes', label: 'Charla de más tiempo (minutos)', type: 'int', only: BOTH },
+  { key: 'claudeWords', label: 'Palabras que me escribió', type: 'int', only: BOTH, max: 999999999 },
+  { key: 'thinkMinutes', label: 'Tiempo que pasó pensando (minutos)', type: 'int', only: BOTH },
+  { key: 'searches', label: 'Búsquedas en la web', type: 'int', only: ['Claude'] },
+  { key: 'pages', label: 'Páginas web abiertas', type: 'int', only: ['Claude'] },
+  { key: 'rightCount', label: 'Veces que me dio la razón', type: 'int', only: BOTH },
+  { key: 'dashes', label: 'Rayas largas (—) que usó', type: 'int', only: BOTH },
+  { key: 'thanks', label: 'Mensajes en los que le di las gracias', type: 'int', only: BOTH },
+  { key: 'webAnswers', label: 'Respuestas con fuentes de internet', type: 'int', only: GPT },
+  { key: 'images', label: 'Imágenes que me creó', type: 'int', only: GPT },
+  { key: 'voice', label: 'Mensajes míos de voz', type: 'int', only: GPT },
+  { key: 'emojis', label: 'Emojis que usó', type: 'int', only: GPT },
   { key: 'profile', label: 'Perfil', type: 'choice', options: PROFILES.map((p) => ({ value: p.id, label: p.name })) },
 ];
 
@@ -55,6 +63,8 @@ const RULES = [
   [['conversations', 'myMessages', 'claudeMessages'], (v) => total(v) === 0 || v.conversations > 0, 'Con mensajes, hay al menos 1 conversación.'],
   [['longestCount', 'myMessages', 'claudeMessages'], (v) => v.longestCount <= total(v), 'La conversación más larga no puede superar el total de mensajes.'],
   [['rightCount', 'claudeMessages'], (v) => v.rightCount <= v.claudeMessages, 'No puede darte la razón más veces que respuestas hay.'],
+  [['webAnswers', 'claudeMessages'], (v) => v.webAnswers <= v.claudeMessages, 'No puede haber más respuestas con fuentes que respuestas.'],
+  [['voice', 'myMessages'], (v) => v.voice <= v.myMessages, 'No puede haber más mensajes de voz que mensajes míos.'],
   [['thanks', 'myMessages'], (v) => v.thanks <= v.myMessages, 'No puede haber más agradecimientos que mensajes míos.'],
 ];
 
@@ -143,8 +153,9 @@ export function buildModel({ stats, edits, hidden, isDemo, assistant = 'Claude' 
     hour,
     longestCount: positive('longestCount'),
     longestTitle: show('longestTitle') && positive('longestCount') ? values.longestTitle || '' : '',
-    ...(assistant === 'Claude' ? Object.fromEntries(FIELDS.filter((f) => f.only).map(({ key }) => [key, positive(key)])) : {}),
-    talkDetail: stats && positive('talkMinutes') && show('longestCount') && !edited.has('talkMinutes') ? { count: stats.talkCount, days: stats.talkDays } : null,
+    ...Object.fromEntries(FIELDS.filter((f) => f.only?.includes(assistant)).map(({ key }) => [key, positive(key)])),
+    emojiTop: assistant === 'ChatGPT' && positive('emojis') && !edited.has('emojis') ? stats?.emojiTop ?? null : null,
+    talkDetail: stats && BOTH.includes(assistant) && positive('talkMinutes') && show('longestCount') && !edited.has('talkMinutes') ? { count: stats.talkCount, days: stats.talkDays } : null,
     topics: visibleTopics.map(({ name, count }) => ({ name, count })),
     profile: profile && show('profile') ? { name: profile.name, tagline: profile.tagline, reason: withReason ? profile.reason(profileInput, stats?.habits) : '' } : null,
     dataUntil: stats ? dayLabel(stats.lastDay) : null,

@@ -32,6 +32,13 @@ export const CHATGPT_MAP = {
   id: ['conversation_id', 'id'],
   senders: { user: 0, assistant: 1 }, // system y tool son internos
   visibleTypes: ['text', 'multimodal_text'], // el resto es código, razonamiento o contexto
+  // Datos curiosos. Los nombres salen del código de github.com/pionxzh/chatgpt-exporter.
+  recapType: 'reasoning_recap', // «Ha pensado durante 12 s», con la duración en metadata
+  thinkingSeconds: 'finished_duration_sec',
+  imageType: 'image_asset_pointer',
+  imageOrigins: ['dalle', 'generation'], // solo la llevan las imágenes creadas por la IA
+  voiceType: 'audio_transcription',
+  webReferences: ['grouped_webpages', 'webpage', 'webpage_extended'],
   visibleChannel: 'final', // si el mensaje trae canal, los demás son pasos intermedios
 };
 
@@ -68,6 +75,22 @@ export function mapConversation(raw) {
   };
 }
 
+// Mensajes internos que sí cuentan algo: cuánto pensó y qué imágenes creó.
+function readHidden(role, type, parts, metadata) {
+  const seconds = type === CHATGPT_MAP.recapType ? Number(metadata?.[CHATGPT_MAP.thinkingSeconds]) : 0;
+  const thinking = seconds > 0 && seconds < 3600 ? seconds : 0;
+  const created = (p) => p?.content_type === CHATGPT_MAP.imageType && CHATGPT_MAP.imageOrigins.some((key) => p.metadata?.[key]);
+  const images = role === 'tool' || role === 'assistant' ? parts.filter(created).length : 0;
+  return thinking || images ? { thinking, images } : null;
+}
+
+function usedWeb(metadata) {
+  const list = (value) => (Array.isArray(value) ? value : []);
+  return list(metadata?.content_references).some((r) => CHATGPT_MAP.webReferences.includes(r?.type))
+    || list(metadata?.citations).some((c) => c?.metadata?.type === 'webpage')
+    || list(metadata?.search_result_groups).length > 0;
+}
+
 function mapChatGptMessage(raw) {
   if (typeof raw !== 'object') return null;
   const role = raw.author?.role;
@@ -81,6 +104,9 @@ function mapChatGptMessage(raw) {
     who: CHATGPT_MAP.senders[role] ?? -1,
     time: parseDate(raw.create_time),
     text,
+    voice: parts.some((p) => p?.content_type === CHATGPT_MAP.voiceType),
+    web: usedWeb(raw.metadata),
+    hidden: readHidden(role, type, parts, raw.metadata),
     empty: !text.trim() && !hasMedia,
     automatic: ['system', 'tool'].includes(role)
       || raw.metadata?.is_visually_hidden_from_conversation === true

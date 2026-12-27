@@ -8,7 +8,7 @@ const BAR = 240 / BPM;
 export const MAX_SCENES = 11;
 
 // Con más de 8 escenas, cada bloque de 15 s (8 compases) se reparte entre 3: una breve y dos normales.
-const QUICK = ['intro', 'days', 'tics', 'moment'];
+const QUICK = ['intro', 'days', 'tics', 'moment', 'images'];
 function barsFor(kinds) {
   if (kinds.length <= 8) return kinds.map(() => 4);
   const bars = [];
@@ -24,7 +24,7 @@ function barsFor(kinds) {
 }
 
 // Orden de la edición con datos curiosos: se alternan cifras, comparaciones y guiños.
-const ORDER = ['messages', 'longest', 'days', 'thinking', 'searches', 'moment', 'tics', 'topics', 'profile'];
+const ORDER = ['messages', 'longest', 'days', 'thinking', 'searches', 'images', 'moment', 'tics', 'topics', 'profile'];
 
 export function planScenes(m) {
   const kinds = [];
@@ -33,8 +33,9 @@ export function planScenes(m) {
   if (m.month || m.weekday || m.hour !== null) kinds.push('moment');
   if (m.longestCount || m.talkMinutes) kinds.push('longest');
   if (m.thinkMinutes) kinds.push('thinking');
-  if (m.searches) kinds.push('searches');
-  if (m.rightCount || m.dashes) kinds.push('tics');
+  if (m.searches || m.webAnswers) kinds.push('searches');
+  if (m.images) kinds.push('images');
+  if (m.rightCount || m.dashes || m.emojis) kinds.push('tics');
   if (m.topics.length) kinds.push('topics');
   if (m.profile) kinds.push('profile');
   // Modo prompt: temas, palabra, momento, perfil y reto.
@@ -43,8 +44,10 @@ export function planScenes(m) {
   if (m.goal) kinds.push('goal');
   if (!kinds.length) return { scenes: [], duration: 0, frames: 0 };
 
-  if (m.thinkMinutes || m.searches || m.rightCount || m.dashes) kinds.sort((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b));
-  const all = ['intro', ...kinds, 'summary'].slice(-MAX_SCENES);
+  if (kinds.some((kind) => ['thinking', 'searches', 'images', 'tics'].includes(kind))) kinds.sort((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b));
+  // Si no caben todas, sobra la hora favorita: ya sale en el resumen.
+  const fits = kinds.length + 2 > MAX_SCENES ? kinds.filter((kind) => kind !== 'moment') : kinds;
+  const all = ['intro', ...fits, 'summary'];
   const bars = barsFor(all);
   let start = 0;
   const scenes = all.map((kind, i) => {

@@ -61,6 +61,7 @@ export const EMPTY_MODEL = {
   month: null, weekday: null, hour: null, longestCount: null, longestTitle: '', topics: [], profile: null, dataUntil: null, daily: null, hours: null,
   word: null, highlight: null, goal: null,
   talkMinutes: null, talkDetail: null, claudeWords: null, thinkMinutes: null, searches: null, pages: null, rightCount: null, dashes: null, thanks: null,
+  webAnswers: null, images: null, voice: null, emojis: null, emojiTop: null,
 };
 
 // Al copiar, a veces cambian las comillas rectas por tipográficas o quedan comas de más.

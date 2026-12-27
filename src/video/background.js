@@ -1,12 +1,13 @@
 // El mundo de globos. Todo depende solo del tiempo, así que la vista previa y el vídeo salen iguales.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { CLAY_SCENES, clayMaterial } from './clay.js';
+import { clayMaterial } from './clay.js';
 import { inflate } from './inflate.js';
 import { simulate } from './physics.js';
 import { INK, LEMON, themeOf, WHITE } from './palette.js';
 import { BPM } from './plan.js';
-import { PROPS } from './props.js';
+import { GLOSS, PROPS } from './props.js';
+import { STORIES } from './stories.js';
 import { font, HEIGHT, WIDTH } from './text.js';
 
 const BLACK = '#04010c';
@@ -152,7 +153,7 @@ export class Background3D {
     this.dummy.scale.set(sx, Math.max(sy, 1e-3), Math.max(sz, 1e-3));
     this.dummy.updateMatrix();
     mesh.setMatrixAt(mesh.count, this.matrix.multiplyMatrices(this.parent.matrix, this.dummy.matrix));
-    mesh.setColorAt(mesh.count, this.color.set(color));
+    mesh.setColorAt(mesh.count, this.color.set(this.paint(color)));
     mesh.count++;
   }
 
@@ -161,6 +162,11 @@ export class Background3D {
     this.parent.rotation.set(rx, ry, rz);
     this.parent.scale.setScalar(Math.max(s, 1e-3));
     this.parent.updateMatrix();
+  }
+
+  // Las figuras se definen en tonos de arcilla; de globo, llevan colores vivos.
+  paint(color) {
+    return this.theme === 'balloon' ? GLOSS[color] ?? color : color;
   }
 
   // Píxeles del vídeo → unidades del mundo, en el plano del texto.
@@ -192,7 +198,7 @@ export class Background3D {
       if (mesh.count >= mesh.instanceMatrix.count) return;
       this.layer.makeTranslation(0, 0, part.z ?? 0);
       mesh.setMatrixAt(mesh.count, this.layer.premultiply(base));
-      mesh.setColorAt(mesh.count, this.color.set(part.c));
+      mesh.setColorAt(mesh.count, this.color.set(this.paint(part.c)));
       mesh.count++;
     });
   }
@@ -283,8 +289,8 @@ export class Background3D {
     this.wall.position.z = -0.85;
     this.group();
     this.letters(balloons, t, look);
-    // La edición Claude cambia algunas escenas; si no tiene la suya, vale la común.
-    if (this.theme !== 'clay' || !CLAY_SCENES[kind] || CLAY_SCENES[kind](this, t, look, model, panel) === false) this[kind](t, look, model, panel);
+    // Si la escena no tiene figura propia o le falta su dato, vale la general.
+    if (!STORIES[kind] || STORIES[kind](this, t, look, model, panel) === false) this[kind](t, look, model, panel);
     for (const mesh of this.meshes.values()) {
       mesh.instanceMatrix.needsUpdate = true;
       mesh.instanceColor.needsUpdate = true;
@@ -363,23 +369,6 @@ export class Background3D {
     }
   }
 
-  // El montón es la gráfica: cuantas más bolas de un color, más peso tuvo ese tema.
-  topics(t, { toys }, model, panel) {
-    const weights = model.topics.map((topic, i) => topic.count ?? model.topics.length - i); // sin cifras, manda el orden
-    const sum = weights.reduce((a, b) => a + b, 0);
-    const balls = [];
-    weights.forEach((weight, i) => {
-      const n = Math.max(1, Math.round((weight / sum) * 30));
-      for (let k = 0; k < n; k++) balls.push({ order: (k + 0.5) / n, i });
-    });
-    balls.sort((a, b) => a.order - b.order || a.i - b.i);
-    this.pile('topics', t, balls.map(({ i }, k) => ({ r: 0.52 + (k % 3) * 0.07, mesh: 'ball', color: toys[i] })));
-    panel?.dots?.forEach(({ x, y, r, delay }, i) => {
-      const s = (spring(t - delay) * r) / PX;
-      this.put('ball', [(x - WIDTH / 2) / PX, (HEIGHT / 2 - y) / PX, 0.4], [0, 0, 0], [s, s, s], toys[i]);
-    });
-  }
-
   // Las letras de la palabra caen repetidas y forman un montón.
   word(t, { toys }, model) {
     const chars = Array.from(model.word.text.toUpperCase()).filter((c) => c.trim()).slice(0, 14);
@@ -444,7 +433,7 @@ export class Background3D {
 
   // Al cambiar de contenido se liberan las letras y paneles que ya no hacen falta.
   setContent() {
-    if (this.meshes.size < 160) return;
+    if (this.meshes.size < 260) return;
     for (const [name, mesh] of this.meshes) {
       if (!name.includes(':')) continue;
       this.scene.remove(mesh);

@@ -2,6 +2,9 @@
 // d: contorno relleno · s: trazo de grosor w · t: letra · z: altura de la pieza sobre el centro
 const [INK, CREAM, CLAY, SAND, OLIVE, BLUE, PLUM, SUN, ROSE, SNOW] = ['#2b2320', '#f6ecd9', '#c95f3b', '#dcb57c', '#7d8a55', '#5f86a6', '#8d6f9e', '#ecb23f', '#e3a08e', '#fbf7ee'];
 
+// El mismo color, en versión globo de feria.
+export const GLOSS = { [INK]: '#160a38', [CREAM]: '#ffffff', [SNOW]: '#ffffff', [CLAY]: '#ff5a2b', [SAND]: '#ffb95e', [OLIVE]: '#1fbf83', [BLUE]: '#2a2be8', [PLUM]: '#7a35ea', [SUN]: '#ffd92e', [ROSE]: '#ff9ed8', '#cfe0e6': '#8fd6ff', '#a5482a': '#c93410', '#a5282a': '#e0123f', '#b57a16': '#c97a00', '#6b4a34': '#5a1fd1', '#8b8378': '#160a38', '#fbf7ee': '#ffffff' };
+
 const box = (x, y, w, h, r) => `M${x + r} ${y}H${x + w - r}Q${x + w} ${y} ${x + w} ${y + r}V${y + h - r}Q${x + w} ${y + h} ${x + w - r} ${y + h}H${x + r}Q${x} ${y + h} ${x} ${y + h - r}V${y + r}Q${x} ${y} ${x + r} ${y}Z`;
 const disc = (x, y, r) => `M${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0Z`;
 
@@ -38,6 +41,14 @@ export const PROPS = {
   // Escenas propias
   page: [{ c: SNOW, d: box(16, 8, 68, 84, 7), puff: 0.35 }, { c: CLAY, s: 'M29 24H56', w: 7, z: 0.24 }, { c: SAND, s: 'M29 42H71M29 56H71M29 70H60', w: 5, z: 0.26 }],
   lens: [{ c: INK, s: 'M63 63L88 88', w: 14 }, { c: '#cfe0e6', d: disc(42, 42, 27), puff: 0.3 }, { c: CLAY, s: disc(42, 42, 30), w: 11, z: 0.08 }, { c: SNOW, s: 'M28 38Q31 28 41 27', w: 5, z: 0.3 }],
+  picture: [{ puff: 0.35, c: SAND, d: box(4, 14, 92, 72, 6) }, { c: '#cfe0e6', d: box(13, 23, 74, 54, 3), z: 0.46, puff: 0.3 }, { c: SUN, d: disc(69, 37, 8), z: 0.64 }, { c: OLIVE, d: 'M15 75V64L36 42L52 60L62 51L85 70V75Z', z: 0.6, puff: 0.5 }],
+  portrait: [{ puff: 0.35, c: SUN, d: box(12, 4, 76, 92, 6) }, { c: CREAM, d: box(21, 13, 58, 74, 3), z: 0.46, puff: 0.3 }, { c: PLUM, d: 'M30 34L34 24L43 32H57L66 24L70 34V54C70 72 30 72 30 54Z', z: 0.62 }, { c: INK, s: 'M42 46v3M58 46v3', w: 6, z: 0.88 }, { c: ROSE, d: disc(50, 57, 3), z: 0.9 }],
+  flower: [{ puff: 0.35, c: BLUE, d: box(12, 4, 76, 92, 6) }, { c: SNOW, d: box(21, 13, 58, 74, 3), z: 0.46, puff: 0.3 }, { c: OLIVE, s: 'M50 50V80M50 72L62 63', w: 5, z: 0.64 }, { c: CLAY, s: 'M50 30v.1M61 38v.1M57 51v.1M43 51v.1M39 38v.1', w: 15, z: 0.66 }, { c: SUN, d: disc(50, 42, 6), z: 0.86 }],
+  grin: [{ c: SUN, d: disc(50, 50, 42), puff: 0.9 }, { c: INK, s: 'M36 36v8M64 36v8', w: 9, z: 0.52 }, { c: INK, d: 'M26 54H74C72 80 28 80 26 54Z', z: 0.46, puff: 0.4 }, { c: SNOW, d: 'M32 56H68L65 63H35Z', z: 0.62, puff: 0.3 }],
+  heart: [{ c: CLAY, d: 'M50 90C20 66 6 52 6 33C6 8 40 6 50 28C60 6 94 8 94 33C94 52 80 66 50 90Z', puff: 0.8 }],
+  star: [{ c: SUN, d: 'M50 6L63 35L95 38L71 59L78 91L50 74L22 91L29 59L5 38L37 35Z', puff: 0.9 }],
+  fire: [{ c: CLAY, d: 'M52 5C56 24 82 36 82 62C82 82 68 95 50 95C32 95 18 82 18 63C18 48 28 42 30 28C38 32 42 38 42 44C50 34 54 22 52 5Z' }, { c: SUN, d: 'M52 46C56 58 66 62 66 74C66 85 59 91 50 91C41 91 34 84 34 74C34 66 40 64 42 56C46 58 48 60 48 62C51 57 53 52 52 46Z', z: 0.3 }],
+  rocket: [{ c: SUN, d: 'M40 76H60L50 98Z', turn: 0.6 }, { c: CLAY, d: 'M32 50L14 72V84L36 74ZM68 50L86 72V84L64 74Z', turn: 0.6 }, { c: SNOW, d: 'M50 3C70 20 72 48 66 78H34C28 48 30 20 50 3Z', z: 0.1, turn: 0.6 }, { c: BLUE, d: disc(50, 42, 9), z: 0.44, turn: 0.6 }],
   gear: [{ c: SAND, s: 'M50 8V92M8 50H92M20 20L80 80M80 20L20 80', w: 17 }, { c: SAND, d: disc(50, 50, 33), z: 0.04 }, { c: '#6b4a34', d: disc(50, 50, 12), z: 0.42, puff: 0.5 }],
   check: [{ c: OLIVE, d: disc(50, 50, 42) }, { c: CREAM, s: 'M30 51L45 66L71 35', w: 12, z: 0.44 }],
 };

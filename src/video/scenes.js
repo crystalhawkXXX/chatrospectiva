@@ -21,7 +21,7 @@ const SCENES = {
   messages(m) {
     if (m.claudeWords && m.myMessages) {
       const like = compareWords(m.claudeWords);
-      return [lead('Este año le escribí a Claude'), number(m.myMessages), lead(plural(m.myMessages, 'mensaje', 'mensajes')), body(`Me contestó con ${formatNumber(m.claudeWords)} palabras${like ? `: ${like.text}` : ''}.`)];
+      return [lead(`Este año le escribí a ${m.assistant}`), number(m.myMessages), lead(plural(m.myMessages, 'mensaje', 'mensajes')), body(`Me contestó con ${formatNumber(m.claudeWords)} palabras${like ? `: ${like.text}` : ''}.`), ...(m.voice ? [small(`${count(m.voice, 'mensaje mío fue', 'mensajes míos fueron')} de voz`)] : [])];
     }
     const replies = m.claudeMessages && `Me respondió ${count(m.claudeMessages, 'vez', 'veces')}`;
     const talks = m.conversations && `en ${count(m.conversations, 'conversación', 'conversaciones')}`;
@@ -72,16 +72,24 @@ const SCENES = {
   },
 
   thinking: (m) => [
-    lead('Claude se pasó pensando'), balloon(timeText(m.thinkMinutes), 300), lead('antes de contestarme'),
-    { ...body('Dándole vueltas…', 1), cycle: ['Cavilando…', 'Rumiando…', 'Atando cabos…', 'Dándole vueltas…', 'Consultándolo…'] },
+    lead(`${m.assistant} se pasó pensando`), balloon(timeText(m.thinkMinutes), 300), lead('antes de contestarme'),
+    { ...body('Dándole vueltas…', 1), cycle: m.assistant === 'Claude' ? ['Cavilando…', 'Rumiando…', 'Atando cabos…', 'Dándole vueltas…', 'Consultándolo…'] : ['Pensando…', 'Analizando…', 'Razonando…', 'Pensando más…', 'Casi lo tengo…'] },
   ],
 
-  searches: (m) => [lead('Por mí, Claude buscó en internet'), number(m.searches), lead(plural(m.searches, 'vez', 'veces')), ...(m.pages ? [body(`Y abrió ${count(m.pages, 'página', 'páginas')} para contestarme.`)] : [])],
+  searches: (m) => (m.webAnswers ? [lead(`${m.assistant} consultó internet para darme`), number(m.webAnswers), lead(plural(m.webAnswers, 'respuesta', 'respuestas'))] : [lead('Por mí, Claude buscó en internet'), number(m.searches), lead(plural(m.searches, 'vez', 'veces')), ...(m.pages ? [body(`Y abrió ${count(m.pages, 'página', 'páginas')} para contestarme.`)] : [])]),
+
+  images: (m) => [lead(`Le pedí arte a ${m.assistant} y me creó`), number(m.images), lead(plural(m.images, 'imagen', 'imágenes'))],
 
   tics(m) {
     const thanks = m.thanks ? [small(`Yo le di las gracias en ${count(m.thanks, 'mensaje', 'mensajes')}`)] : [];
-    if (!m.rightCount) return [lead('A Claude se le escaparon'), number(m.dashes), lead(plural(m.dashes, 'raya larga', 'rayas largas')), ...thanks];
-    return [lead('Claude me dio la razón'), number(m.rightCount), lead(plural(m.rightCount, 'vez', 'veces')), ...(m.dashes ? [body(`Y usó ${count(m.dashes, 'raya larga', 'rayas largas')} —no lo puede evitar—.`)] : []), ...thanks];
+    if (m.emojis) {
+      const right = m.rightCount && `me dio la razón ${count(m.rightCount, 'vez', 'veces')}`;
+      const dashes = m.dashes && `usó ${count(m.dashes, 'raya larga', 'rayas largas')} (—)`;
+      const rest = [right, dashes].filter(Boolean).join(' y ');
+      return [lead(`${m.assistant} me soltó`), number(m.emojis), lead(plural(m.emojis, 'emoji', 'emojis')), ...(m.emojiTop ? [body(`Su favorito: ${m.emojiTop}`)] : []), ...(rest ? [body(`${capital(rest)}.`)] : []), ...thanks];
+    }
+    if (!m.rightCount) return [lead(`A ${m.assistant} se le escaparon`), number(m.dashes), lead(plural(m.dashes, 'raya larga', 'rayas largas')), ...thanks];
+    return [lead(`${m.assistant} me dio la razón`), number(m.rightCount), lead(plural(m.rightCount, 'vez', 'veces')), ...(m.dashes ? [body(`Y usó ${count(m.dashes, 'raya larga', 'rayas largas')} —no lo puede evitar—.`)] : []), ...thanks];
   },
 
   topics: (m) => [
@@ -109,6 +117,7 @@ const SCENES = {
     add('Racha más larga', m.longestStreak && count(m.longestStreak, 'día', 'días'));
     add('Charla más larga', m.talkMinutes && timeText(m.talkMinutes));
     add('Pensando', m.thinkMinutes && timeText(m.thinkMinutes));
+    add('Imágenes creadas', m.images && formatNumber(m.images));
     if (!m.thinkMinutes) add(m.activeDays === 1 ? 'Mes' : 'Mes favorito', m.month && capital(m.month));
     add(m.activeDays === 1 ? 'Hora' : 'Hora favorita', m.hour !== null && `${m.hour}:00`);
     if (m.fromPrompt) m.topics.slice(0, 4).forEach((t, i) => add(`Tema ${i + 1}`, t.name));

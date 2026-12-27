@@ -53,6 +53,7 @@ export function computeStats(dataset, timeZone) {
   const perConversation = new Map();
   const sums = { mine: {}, ai: {} };
   for (const key of EXTRAS) sums.mine[key] = sums.ai[key] = 0;
+  const emojis = new Map();
   let myMessages = 0;
   let claudeMessages = 0;
   let withTopic = 0;
@@ -75,6 +76,7 @@ export function computeStats(dataset, timeZone) {
     perConversation.set(id, entry);
 
     if (dataset.who[i] === 1) {
+      for (const emoji of dataset.emojis?.[i] ?? []) emojis.set(emoji, (emojis.get(emoji) ?? 0) + 1);
       claudeMessages++;
       continue;
     }
@@ -90,6 +92,15 @@ export function computeStats(dataset, timeZone) {
   }
 
   if (myMessages + claudeMessages === 0) return null;
+
+  // Pasos internos de ChatGPT: solo los de 2026.
+  let images = 0;
+  dataset.hidden?.times.forEach((time, i) => {
+    const day = Math.floor(toLocal(time) / DAY) - FIRST_DAY;
+    if (day < 0 || day >= DAYS_IN_YEAR) return;
+    sums.ai.thinking += dataset.hidden.thinking[i];
+    images += dataset.hidden.images[i];
+  });
 
   let longestStreak = 0;
   let run = 0;
@@ -141,6 +152,11 @@ export function computeStats(dataset, timeZone) {
     rightCount: sums.ai.right || null,
     dashes: sums.ai.dashes || null,
     thanks: sums.mine.thanks || null,
+    images: images || null,
+    voice: sums.mine.voice || null,
+    webAnswers: sums.ai.web || null,
+    emojis: sums.ai.emojis || null,
+    emojiTop: [...emojis].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null,
     topics: topics.length >= MIN_TOPICS ? topics : [],
     lastDay: Math.floor(lastTime / DAY) - FIRST_DAY,
     daily,

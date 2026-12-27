@@ -23,7 +23,7 @@ export default function Editor({ stats, assistant, automaticProfile, topics, edi
       <h2>Revisa, corrige y oculta</h2>
       <p>Lo que escribas manda sobre lo calculado. Lo que no esté marcado como «Mostrar» no sale en la vista previa ni en el vídeo.</p>
       <div className="fields">
-        {FIELDS.filter((f) => !f.only || f.only === assistant).map((field) => {
+        {FIELDS.filter((f) => !f.only || f.only.includes(assistant)).map((field) => {
           const { key, label, type } = field;
           const value = edits[key] ?? '';
           const error = errors[key];
