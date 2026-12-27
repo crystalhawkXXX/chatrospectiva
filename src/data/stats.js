@@ -60,6 +60,8 @@ export function computeStats(dataset, timeZone) {
   let lastTime = -Infinity;
 
   for (let i = 0; i < dataset.times.length; i++) {
+    const who = dataset.who[i];
+    if (who !== 0 && who !== 1) continue; // nunca debería pasar; un valor raro no cuenta para nadie
     const time = dataset.times[i];
     const local = toLocal(time);
     const day = Math.floor(local / DAY) - FIRST_DAY;
@@ -71,11 +73,11 @@ export function computeStats(dataset, timeZone) {
     entry.count++;
     entry.first = Math.min(entry.first, time);
     entry.times.push(time);
-    const side = dataset.who[i] === 0 ? sums.mine : sums.ai;
+    const side = who === 0 ? sums.mine : sums.ai;
     for (const key of EXTRAS) side[key] += dataset.extras?.[key][i] ?? 0;
     perConversation.set(id, entry);
 
-    if (dataset.who[i] === 1) {
+    if (who === 1) {
       for (const emoji of dataset.emojis?.[i] ?? []) emojis.set(emoji, (emojis.get(emoji) ?? 0) + 1);
       claudeMessages++;
       continue;

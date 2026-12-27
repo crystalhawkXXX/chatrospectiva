@@ -1,4 +1,5 @@
 import { FIELDS } from '../data/edits.js';
+import { dayLabel } from '../data/stats.js';
 
 const labelOf = (field, value) => {
   if (value === null || value === undefined || value === '') return '';
@@ -46,6 +47,15 @@ export default function Editor({ stats, assistant, automaticProfile, topics, edi
             </div>
           );
         })}
+        {stats && (
+          <div className="field">
+            <label htmlFor="f-dataUntil">Fecha del último mensaje</label>
+            <output id="f-dataUntil">{dayLabel(stats.lastDay)}</output>
+            {toggle('dataUntil', 'la fecha del último mensaje')}
+            {/* No se edita: el hueco invisible deja la casilla en la misma columna que las demás. */}
+            <button type="button" className="link spacer" disabled aria-hidden="true">Restablecer</button>
+          </div>
+        )}
       </div>
 
       <div className="topics">

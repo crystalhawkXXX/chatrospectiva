@@ -1,2 +1,16 @@
 node_modules
 dist
+
+# Para que nadie suba sus conversaciones por error al probar con sus propios datos.
+*.zip
+/conversations*.json
+/manifest*.json
+/users.json
+/projects.json
+/memories.json
+
+# Ajustes y secretos locales
+.env*
+.claude/
+.DS_Store
+Thumbs.db

@@ -2,7 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createDemoDataset } from './data/demo.js';
 import { buildModel } from './data/edits.js';
 import { buildAnswerModel, emptyAnswer, parseAnswer } from './data/prompt.js';
-import { computeStats } from './data/stats.js';
+import { computeStats, dayLabel } from './data/stats.js';
+// «inline»: el hilo de lectura va dentro del programa principal y se crea desde un blob, así que hereda
+// la política de seguridad de la página y tampoco puede conectarse a ningún sitio.
+import ReaderWorker from './data/worker.js?worker&inline';
 import AnswerEditor from './ui/AnswerEditor.jsx';
 import Editor from './ui/Editor.jsx';
 import Exporter from './ui/Exporter.jsx';
@@ -102,8 +105,14 @@ export default function App() {
     if (!files.length) return;
     stopWorker();
     setLoadError(null);
+    let w;
+    try {
+      w = new ReaderWorker();
+    } catch {
+      setLoadError({ message: 'Este navegador no deja leer el archivo.', hint: 'Actualízalo o prueba con otro navegador. También puedes escribir las cifras a mano.' });
+      return;
+    }
     setLoading({ fraction: 0, conversations: 0 });
-    const w = new Worker(new URL('./data/worker.js', import.meta.url), { type: 'module' });
     worker.current = w;
     w.onmessage = ({ data }) => {
       if (data.type === 'progress') return setLoading(data.progress);
@@ -114,7 +123,8 @@ export default function App() {
         setLoadError({ message: data.message, hint: data.hint, links: data.links });
       }
     };
-    w.onerror = () => {
+    // También si el resultado no llega entero: la pantalla no puede quedarse en «Leyendo…».
+    w.onerror = w.onmessageerror = () => {
       stopWorker();
       setLoadError({ message: 'El navegador se ha quedado sin recursos al leer el archivo.', hint: 'Cierra otras pestañas y prueba otra vez, o escribe las cifras a mano.' });
     };
@@ -193,11 +203,11 @@ export default function App() {
                   <label className="stack">Zona horaria
                     <select value={timeZone} disabled={busy} onChange={(e) => setTimeZone(e.target.value)}>{ZONES.map((z) => <option key={z}>{z}</option>)}</select>
                   </label>
-                  {model.dataUntil && <p>{source === 'demo' ? 'Datos ficticios' : 'Hay datos de 2026'} hasta el {model.dataUntil}.</p>}
+                  {stats && <p>{source === 'demo' ? 'Datos ficticios' : 'Hay datos de 2026'} hasta el {dayLabel(stats.lastDay)}.</p>}
                 </section>
               )}
               {source === 'prompt' ? <AnswerEditor answer={answer} disabled={busy} onChange={setAnswer} /> : <Editor stats={stats} automaticProfile={automaticProfile} topics={topics} edits={edits} assistant={statsModel.assistant} errors={errors} hidden={hidden} disabled={busy} onEdit={(key, value) => setEdits((old) => ({ ...old, [key]: value }))} onToggle={toggle} onReset={() => setEdits({})} />}
-              <Exporter formats={formats} formatId={formatId} onFormat={setFormatId} job={job} result={result} error={exportError} ready={fontsReady && plan.scenes.length > 0 && !hasErrors} onExport={download} onCancel={() => abort.current?.abort()} />
+              <Exporter formats={formats} formatId={formatId} onFormat={setFormatId} job={job} result={result} error={exportError} ready={fontsReady && plan.scenes.length > 0 && !hasErrors && !loading} onExport={download} onCancel={() => abort.current?.abort()} />
               {hasErrors && <p className="note">Corrige o restablece los campos marcados para poder descargar.</p>}
             </>
           )}
@@ -205,7 +215,7 @@ export default function App() {
         </div>
         <Preview canvasRef={canvas} player={player} state={playerState} plan={plan} locked={busy} />
       </main>
-      <footer>Proyecto independiente y no oficial, sin relación con OpenAI, Anthropic, Google, Microsoft ni Spotify.</footer>
+      <footer>Proyecto independiente y no oficial, sin relación con OpenAI, Anthropic, Google, Microsoft, Meta ni Spotify.</footer>
     </>
   );
 }

@@ -5,7 +5,7 @@ import { crc32, deflateRawSync } from 'node:zlib';
 import { createDemoDataset } from '../src/data/demo.js';
 import { buildModel } from '../src/data/edits.js';
 import { buildAnswerModel, extractPrompt, parseAnswer, PROMPT } from '../src/data/prompt.js';
-import { readExport } from '../src/data/reader.js';
+import { LIMITS, readExport } from '../src/data/reader.js';
 import { computeStats, MONTHS, WEEKDAYS } from '../src/data/stats.js';
 import { topicMask } from '../src/data/topics.js';
 import { CLAUDE_SCENES, contrast, SCENES } from '../src/video/palette.js';
@@ -123,6 +123,11 @@ test('el índice de Claude ofrece solo los enlaces de conversaciones de claude.a
     part('projects', 'https://claude.ai/export/ejemplo/download/otro'), part('conversations', good),
     part('conversations', 'https://claude.ai.malo.example/export/x'), part('conversations', 'javascript:alert(1)'),
     part('conversations', 'http://claude.ai/export/x'), part('conversations', 'https://claude.ai/logout'), null,
+    // Direcciones que parecen de claude.ai y no lo son, o que intentan salir de la carpeta de descargas.
+    ...['https://claude.ai@malo.example/export/x', 'https://:clave@claude.ai/export/x', 'https://claude.ai:8443/export/x', 'https://claude.ai./export/x',
+      'https://claude.ai\\@malo.example/export/x', 'https://claude.ai/export/../logout', 'https://claude.ai/export/..%2f..%2flogout', 'https://claude.ai/export/a%5cb',
+      'data:text/html,hola', '//malo.example/export/x', '/export/x', ''].map((url) => part('conversations', url)),
+    { category: 'conversations', export_url: { toString: 'x' } }, { category: 'conversations', export_url: 7 }, 7, 'texto',
   ] });
   for (const [data, name] of [[index, 'manifest-1.json'], [zip([['manifest.json', index]]), 'a.zip']]) {
     await assert.rejects(load(data, name), (e) => {
@@ -270,6 +275,127 @@ El vídeo está planteado en vertical: 1080 × 1920.`, 'ChatGPT');
     topics: ['Jardinería', 'Cocina', 'Viajes en tren'], word: 'Paciencia', wordReason: 'Cada planta tardó lo suyo.', highlight: 'Escribir la despedida de un cactus.',
     profileName: 'Rescatador de macetas', profileTagline: 'Riega tarde: pero riega.', goal: 'Regar antes de preguntar.',
   });
+});
+
+test('un archivo manipulado se lee sin romper nada ni colar valores raros', async () => {
+  const at = Date.UTC(2026, 2, 10, 10) / 1000;
+  const message = (id, role, parts = ['hola']) => `"${id}":{"id":"${id}","__proto__":{"colado":1},"message":{"id":"${id}","author":{"role":"${role}"},"create_time":${at},"content":{"content_type":"text","parts":${JSON.stringify(parts)}}}}`;
+  const chat = (id, title, ...messages) => `{"conversation_id":${id},"title":${title},"__proto__":{"colado":1},"constructor":{"prototype":{"colado":1}},"mapping":{"__proto__":{"colado":1}${messages.map((m) => `,${m}`).join('')}}}`;
+  const data = await load(`[${[
+    chat('"a"', JSON.stringify('T'.repeat(300000)), message('a1', 'user'), message('a2', 'assistant', ['vale 🙂'])),
+    chat('{"x":1}', '{"toString":"x"}', message('b1', 'constructor'), message('b2', '__proto__'), message('b3', 'toString'), message('b4', 'user')),
+    chat('{"y":2}', '["a"]', message('c1', 'user')),
+    chat('"__proto__"', '"__proto__"', message('__proto__', 'user', ['constructor __proto__ hasOwnProperty'])),
+    '{"conversation_id":"d","title":"mapa de texto","mapping":"no soy un objeto"}', '[]', '{}',
+  ].join(',')}]`);
+  assert.equal({}.colado, undefined, 'no se ha tocado Object.prototype');
+  assert.deepEqual([...new Set(data.who)].sort(), [0, 1], 'solo hay remitentes conocidos');
+  assert.equal(data.report.unknownSender, 3);
+  assert.equal(data.report.conversations, 4, 'dos conversaciones con identificador raro no se mezclan');
+  assert.ok(data.titles.every((t) => typeof t === 'string' && t.length <= 200));
+  assert.doesNotThrow(() => structuredClone(data), 'el resultado se puede pasar del hilo de lectura a la página');
+  const stats = computeStats(data, 'Europe/Madrid');
+  assert.equal(stats.myMessages, 4);
+  assert.ok(stats.longestTitle.length <= 200);
+});
+
+test('un ZIP trucado no repite cifras, no agota la memoria y no enseña nombres engañosos', async () => {
+  const at = '2026-03-10T10:00:00Z';
+  const chats = (text) => JSON.stringify([{ uuid: 'c', name: 'Charla', chat_messages: [
+    { uuid: 'm1', sender: 'human', created_at: at, content: [{ type: 'text', text: 'hola' }] },
+    { uuid: 'm2', sender: 'assistant', created_at: at, content: [{ type: 'text', text }] },
+  ] }]);
+
+  // El índice del ZIP apunta dos veces al mismo archivo, con mensajes sin identificador: se cuenta una vez.
+  const noIds = JSON.stringify([{ uuid: 'c', name: 'Charla', chat_messages: [{ sender: 'human', created_at: at, content: [{ type: 'text', text: 'hola' }] }] }]);
+  const one = zip([['conversations-000.json', noIds]]);
+  const end = one.length - 22;
+  const start = one.readUInt32LE(end + 16);
+  const record = Buffer.from(one.subarray(start, end));
+  record.write('1', 46 + 'conversations-00'.length); // el duplicado se llama conversations-001.json
+  const twice = Buffer.concat([one.subarray(0, end), record, one.subarray(end)]);
+  twice.writeUInt16LE(2, twice.length - 22 + 8);
+  twice.writeUInt16LE(2, twice.length - 22 + 10);
+  twice.writeUInt32LE(record.length * 2, twice.length - 22 + 12);
+  const data = await load(twice, 'a.zip');
+  assert.equal(computeStats(data, 'UTC').myMessages, 1);
+  assert.equal(data.report.files.length, 1);
+
+  // Un mensaje hecho solo de emojis: la cifra es exacta, pero no se guardan todos.
+  const many = await load(chats('🚀'.repeat(1990) + '🙂'.repeat(10)));
+  assert.equal(many.extras.emojis[1], 2000);
+  assert.equal(many.emojis[1].length, 500);
+  assert.deepEqual([computeStats(many, 'UTC').emojis, computeStats(many, 'UTC').emojiTop], [2000, '🚀']);
+
+  // Solo se guarda el título de las conversaciones con mensajes de 2026.
+  const old = JSON.stringify([{ uuid: 'v', name: 'Del año pasado', chat_messages: [{ uuid: 'v1', sender: 'human', created_at: '2025-05-01T10:00:00Z', content: [{ type: 'text', text: 'hola' }] }] }, ...JSON.parse(chats('vale'))]);
+  assert.deepEqual((await load(old)).titles, ['', 'Charla']);
+
+  // Demasiados ZIP dentro de otro, nombres kilométricos o con caracteres invisibles, y números de parte imposibles.
+  const inner = zip([['conversations.json', chats('vale')]]);
+  await assert.rejects(load(zip(Array.from({ length: 21 }, (_, i) => [`conversations-${i}.zip`, inner])), 'a.zip'), /demasiados ZIP/);
+  await assert.rejects(load(zip([[`${'Tu sesión ha caducado. Entra en otra-web.example '.repeat(40)}.txt`, 'x'], ['a\u202Eb\u0000c.txt', 'x']]), 'a.zip'), (e) => {
+    assert.ok(e.message.length < 400, 'el mensaje no reproduce nombres enteros');
+    assert.match(e.message, /abc\.txt/);
+    return true;
+  });
+  assert.equal((await load(zip([['conversations-999999999.json', chats('vale')]]), 'a.zip')).report.missingParts, 0);
+  assert.equal((await load(zip([[`${'x'.repeat(600)}/conversations.json`, chats('vale')], ['conversations.json', chats('vale')]]), 'a.zip')).report.files.length, 1);
+
+  // Topes de mensajes, conversaciones y archivos: al pasarse se avisa, no se sigue leyendo.
+  const two = JSON.stringify([...JSON.parse(chats('vale')), { uuid: 'd', name: 'Otra', chat_messages: [] }]);
+  const limited = (data, name, limits) => readExport([file(data, name)], () => {}, { ...LIMITS, ...limits });
+  assert.equal((await limited(two, 'c.json', { messages: 2, conversations: 2 })).report.messages, 2);
+  await assert.rejects(limited(two, 'c.json', { messages: 1 }), /más datos de los que el navegador puede leer/);
+  await assert.rejects(limited(two, 'c.json', { conversations: 1 }), /más datos/);
+  const parts = zip([['conversations-000.json', chats('uno')], ['conversations-001.json', chats('dos')]]);
+  assert.equal((await limited(parts, 'a.zip', { entries: 2 })).report.files.length, 2);
+  await assert.rejects(limited(parts, 'a.zip', { entries: 1 }), /más datos/);
+  // Un índice de ZIP que dice traer un millón de archivos no se llega a leer.
+  const small = zip([['conversations.json', chats('vale')]]);
+  const tail = small.length - 22;
+  const index64 = Buffer.alloc(56);
+  index64.writeUInt32LE(0x06064b50, 0);
+  index64.writeBigUInt64LE(1_000_000n, 32);
+  index64.writeBigUInt64LE(BigInt(small.readUInt32LE(tail + 12)), 40);
+  index64.writeBigUInt64LE(BigInt(small.readUInt32LE(tail + 16)), 48);
+  const locator = Buffer.alloc(20);
+  locator.writeUInt32LE(0x07064b50, 0);
+  locator.writeBigUInt64LE(BigInt(tail), 8);
+  const last = Buffer.from(small.subarray(tail));
+  last.writeUInt16LE(0xffff, 10);
+  await assert.rejects(load(Buffer.concat([small.subarray(0, tail), index64, locator, last]), 'a.zip'), /demasiados archivos/);
+
+  // Remitente o herramienta que no son texto: se ignoran sin detener la lectura.
+  const odd = await load(JSON.stringify([{ uuid: 'c', name: 'Charla', chat_messages: [
+    { uuid: 'o1', sender: { toString: 1 }, created_at: at, content: [{ type: 'text', text: 'hola' }] },
+    { uuid: 'o2', sender: 'assistant', created_at: at, content: [{ type: 'text', text: 'vale' }, { type: 'tool_use', name: { toString: 1 } }] },
+  ] }]));
+  assert.deepEqual([odd.report.unknownSender, odd.who], [1, [1]]);
+  const node = (id, role, content, metadata = {}) => [id, { id, message: { id, author: { role }, create_time: Date.parse(at) / 1000, content, metadata } }];
+  const oddGpt = await load(JSON.stringify([{ conversation_id: 'g', title: 'Charla', mapping: Object.fromEntries([
+    node('a', { toString: 'x' }, { content_type: 'text', parts: ['hola'] }),
+    node('b', 'user', { content_type: 'text', parts: ['hola'] }),
+    node('c', 'assistant', { content_type: 'reasoning_recap', content: 'Pensó' }, { finished_duration_sec: { valueOf: 1 } }),
+  ]) }]));
+  assert.deepEqual([oddGpt.report.unknownSender, oddGpt.who, oddGpt.hidden.thinking], [1, [0], []]); // sin duración válida no hay «pensando»
+});
+
+test('lo oculto no decide el perfil ni asoma en su motivo', () => {
+  const stats = computeStats(createDemoDataset(), 'Europe/Madrid');
+  const shown = model(stats).model;
+  assert.equal(shown.profile.name, 'Maratón imparable');
+  assert.match(shown.profile.reason, /días seguidos/);
+  // Con la racha oculta, ni el mote ni el motivo pueden salir de ella.
+  const noStreak = model(stats, {}, ['longestStreak']).model.profile;
+  assert.notEqual(noStreak.name, 'Maratón imparable');
+  assert.ok(!noStreak.reason.includes(String(stats.longestStreak)));
+  // Con todo lo que alimenta a un perfil oculto, queda el general, sin motivo.
+  const none = model(stats, {}, ['longestStreak', 'longestCount', 'favHour', 'favWeekday', 'topics']).model.profile;
+  assert.deepEqual([none.name, none.reason], ['Mente curiosa', '']);
+  // La fecha del último mensaje también se puede ocultar.
+  assert.ok(shown.dataUntil);
+  assert.equal(model(stats, {}, ['dataUntil']).model.dataUntil, null);
 });
 
 // Exportación ficticia de ChatGPT con las rarezas conocidas del formato.

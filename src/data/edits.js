@@ -126,16 +126,24 @@ export function buildModel({ stats, edits, hidden, isDemo, assistant = 'Claude' 
   const positive = (key) => (show(key) && values[key] > 0 ? values[key] : null);
   const choice = (key) => (show(key) && has(values[key]) ? values[key] : null);
 
-  const profileInput = { ...values, topics: topics.length };
-  const automatic = chooseProfile(profileInput, stats?.habits ?? null);
+  const visibleTopics = show('topics') ? topics.filter((t) => show(`topic:${t.id}`)).slice(0, MAX_TOPICS) : [];
+  // El perfil automático se decide solo con lo que está a la vista: un dato oculto tampoco puede asomar
+  // a través del mote ni de su motivo (una racha oculta no puede dar «Maratón imparable»).
+  const seen = (key) => (show(key) ? values[key] : null);
+  const h = stats?.habits;
+  const topTopicShown = visibleTopics.length > 0 && visibleTopics[0] === topics[0];
+  const profileInput = { ...values, longestStreak: seen('longestStreak'), longestCount: seen('longestCount'), topics: visibleTopics.length };
+  const habits = h && {
+    night: show('favHour') ? h.night : 0,
+    morning: show('favHour') ? h.morning : 0,
+    weekend: show('favWeekday') ? h.weekend : 0,
+    topTopicShare: topTopicShown ? h.topTopicShare : 0,
+  };
+  const automatic = chooseProfile(profileInput, habits ?? null);
   const manual = PROFILES.find((p) => p.id === values.profile);
   const profile = manual ?? automatic;
   // Con «mis mensajes» editado, los porcentajes de hábitos dejarían de cuadrar: se omite el motivo.
-  // También se omite si revelaría una cifra oculta.
-  const revealsHidden = (profile?.id === 'marathon' && !show('longestStreak')) || (profile?.id === 'deep' && !show('longestCount'));
-  const withReason = profile && !manual && !edited.has('myMessages') && !revealsHidden;
-
-  const visibleTopics = show('topics') ? topics.filter((t) => show(`topic:${t.id}`)).slice(0, MAX_TOPICS) : [];
+  const withReason = profile && !manual && !edited.has('myMessages');
   const hour = choice('favHour');
   const daysIntact = ['activeDays', 'longestStreak'].every((k) => show(k) && !edited.has(k));
 
@@ -157,8 +165,8 @@ export function buildModel({ stats, edits, hidden, isDemo, assistant = 'Claude' 
     emojiTop: assistant === 'ChatGPT' && positive('emojis') && !edited.has('emojis') ? stats?.emojiTop ?? null : null,
     talkDetail: stats && BOTH.includes(assistant) && positive('talkMinutes') && show('longestCount') && !edited.has('talkMinutes') ? { count: stats.talkCount, days: stats.talkDays } : null,
     topics: visibleTopics.map(({ name, count }) => ({ name, count })),
-    profile: profile && show('profile') ? { name: profile.name, tagline: profile.tagline, reason: withReason ? profile.reason(profileInput, stats?.habits) : '' } : null,
-    dataUntil: stats ? dayLabel(stats.lastDay) : null,
+    profile: profile && show('profile') ? { name: profile.name, tagline: profile.tagline, reason: withReason ? profile.reason(profileInput, habits) : '' } : null,
+    dataUntil: stats && show('dataUntil') ? dayLabel(stats.lastDay) : null,
     // Las figuras 3D solo usan datos reales si la cifra a la que acompañan es visible y no está editada.
     daily: stats && daysIntact ? stats.daily : null,
     hours: stats && hour !== null && !edited.has('favHour') ? stats.hours : null,

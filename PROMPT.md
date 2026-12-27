@@ -2,6 +2,8 @@
 
 Cópialo entero (botón de copiar, arriba a la derecha del recuadro), pégalo en un chat nuevo de **Claude** y espera al vídeo.
 
+Úsalo solo en el chat (web o app). No lo pegues en herramientas que ejecutan programas en tu ordenador: está pensado para el entorno aislado del chat.
+
 Con **ChatGPT gratis** es mejor usar la web: crear el vídeo en el chat puede agotar su límite antes de terminar.
 
 ~~~text
@@ -50,7 +52,7 @@ def ffmpeg():
     if shutil.which("ffmpeg"): return "ffmpeg"
     try: import imageio_ffmpeg
     except ImportError:
-        subprocess.run([sys.executable, "-m", "pip", "install", "-q", "--break-system-packages", "imageio-ffmpeg"], check=True)
+        subprocess.run([sys.executable, "-m", "pip", "install", "-q", "--break-system-packages", "imageio-ffmpeg==0.8.2"], check=True)
         import imageio_ffmpeg
     return imageio_ffmpeg.get_ffmpeg_exe()
 FF = ffmpeg()

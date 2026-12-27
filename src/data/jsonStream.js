@@ -2,8 +2,10 @@
 // (Un navegador no puede guardar textos de más de ~500 MB, y hay exportaciones de ese tamaño.)
 import { AppError } from './errors.js';
 
-export const MAX_ITEM_BYTES = 256 * 1024 * 1024;
-const MAX_OBJECT_BYTES = 256 * 1024 * 1024;
+// Al interpretar un JSON, la memoria puede multiplicarse por diez: el tope deja mucho margen a una conversación real
+// (las más largas rondan los 10 MB) y frena un archivo hecho para agotar la memoria.
+export const MAX_ITEM_BYTES = 128 * 1024 * 1024;
+const MAX_OBJECT_BYTES = 128 * 1024 * 1024;
 
 export const malformed = (detail) =>
   new AppError(`El JSON está mal formado o incompleto (${detail}).`, 'No lo edites a mano. Vuelve a descomprimir el ZIP original o descarga otra vez la exportación.');
@@ -99,7 +101,7 @@ export async function* streamJson(chunks) {
     if (depth > 0) {
       parts.push(chunk.slice(from));
       size += chunk.length - from;
-      if (size > MAX_ITEM_BYTES) throw new AppError('Una conversación supera los 256 MB y no se puede procesar.', 'Prueba con otra parte de la exportación o usa la edición manual.');
+      if (size > MAX_ITEM_BYTES) throw new AppError('Una conversación supera los 128 MB y no se puede procesar.', 'Prueba con otra parte de la exportación o usa la edición manual.');
     }
   }
 

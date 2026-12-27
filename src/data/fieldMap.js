@@ -49,35 +49,38 @@ export function pick(object, names) {
   return undefined;
 }
 
+export const MAX_TITLE = 200; // un título más largo no cabe en el vídeo y solo ocuparía memoria
+// El archivo puede venir manipulado: un título o un identificador que no sea texto se descarta en vez de convertirlo.
+const titleOf = (value) => (typeof value === 'string' ? value.trim().slice(0, MAX_TITLE) : '');
+const idOf = (value) => (typeof value === 'string' || typeof value === 'number' ? String(value).slice(0, 128) : null);
+
 // Devuelve la conversación con nombres propios de la app, o null si no lo parece.
 export function mapConversation(raw) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
   const nodes = raw[CHATGPT_MAP.nodes];
   if (nodes && typeof nodes === 'object') {
-    const id = pick(raw, CHATGPT_MAP.id);
     return {
       assistant: 'ChatGPT',
-      id: id === undefined ? null : String(id),
-      title: typeof raw.title === 'string' ? raw.title.trim() : '',
+      id: idOf(pick(raw, CHATGPT_MAP.id)),
+      title: titleOf(raw.title),
       // Se cuentan todas las ramas: editar un mensaje o pedir otra respuesta crea una versión nueva, igual que en Claude.
       messages: Object.values(nodes).map((node) => node?.message).filter(Boolean),
     };
   }
   const messages = pick(raw, FIELD_MAP.conversation.messages);
   if (!Array.isArray(messages)) return null;
-  const id = pick(raw, FIELD_MAP.conversation.id);
-  const title = pick(raw, FIELD_MAP.conversation.title);
   return {
     assistant: 'Claude',
-    id: id === undefined ? null : String(id),
-    title: typeof title === 'string' ? title.trim() : '',
+    id: idOf(pick(raw, FIELD_MAP.conversation.id)),
+    title: titleOf(pick(raw, FIELD_MAP.conversation.title)),
     messages,
   };
 }
 
 // Mensajes internos que sí cuentan algo: cuánto pensó y qué imágenes creó.
 function readHidden(role, type, parts, metadata) {
-  const seconds = type === CHATGPT_MAP.recapType ? Number(metadata?.[CHATGPT_MAP.thinkingSeconds]) : 0;
+  const duration = metadata?.[CHATGPT_MAP.thinkingSeconds];
+  const seconds = type === CHATGPT_MAP.recapType && typeof duration === 'number' ? duration : 0;
   const thinking = seconds > 0 && seconds < 3600 ? seconds : 0;
   const created = (p) => p?.content_type === CHATGPT_MAP.imageType && CHATGPT_MAP.imageOrigins.some((key) => p.metadata?.[key]);
   const images = role === 'tool' || role === 'assistant' ? parts.filter(created).length : 0;
@@ -93,7 +96,8 @@ function usedWeb(metadata) {
 
 function mapChatGptMessage(raw) {
   if (typeof raw !== 'object') return null;
-  const role = raw.author?.role;
+  // Solo texto: un valor de otro tipo no puede usarse como clave ni convertirse sin riesgo de error.
+  const role = typeof raw.author?.role === 'string' ? raw.author.role : '';
   const type = raw.content?.content_type;
   const parts = Array.isArray(raw.content?.parts) ? raw.content.parts : [];
   // Las partes pueden ser texto, transcripciones de voz (con `text`) o imágenes y audio (sin él).
@@ -101,7 +105,7 @@ function mapChatGptMessage(raw) {
   const hasMedia = parts.some((p) => p && typeof p === 'object') || Boolean(raw.metadata?.attachments?.length);
   return {
     id: typeof raw.id === 'string' ? raw.id : null,
-    who: CHATGPT_MAP.senders[role] ?? -1,
+    who: Object.hasOwn(CHATGPT_MAP.senders, role) ? CHATGPT_MAP.senders[role] : -1, // «constructor» no es un remitente
     time: parseDate(raw.create_time),
     text,
     voice: parts.some((p) => p?.content_type === CHATGPT_MAP.voiceType),
@@ -120,8 +124,8 @@ export function mapMessage(raw, assistant = 'Claude') {
   if (!raw || typeof raw !== 'object') return null;
   if (assistant === 'ChatGPT') return mapChatGptMessage(raw);
   const map = FIELD_MAP.message;
-  const sender = String(pick(raw, map.sender) ?? '').toLowerCase();
-  const id = pick(raw, map.id);
+  const from = pick(raw, map.sender);
+  const sender = typeof from === 'string' ? from.toLowerCase() : '';
   const blocks = pick(raw, map.blocks);
   const list = Array.isArray(blocks) ? blocks.filter((b) => b && typeof b === 'object') : [];
   const plain = pick(raw, map.text);
@@ -140,7 +144,7 @@ export function mapMessage(raw, assistant = 'Claude') {
 
   const who = FIELD_MAP.mySenders.includes(sender) ? 0 : FIELD_MAP.claudeSenders.includes(sender) ? 1 : -1;
   return {
-    id: id === undefined ? null : String(id),
+    id: idOf(pick(raw, map.id)),
     who,
     time: parseDate(pick(raw, map.date)),
     text,

@@ -105,9 +105,10 @@ El resultado es un MP4 vertical de 1080 × 1920, con H.264 y AAC, de menos de 60
 ## Privacidad
 
 - Este proyecto no tiene servidor, cuentas, cookies ni analíticas.
-- La web publicada bloquea las conexiones a otros sitios con una política de seguridad (CSP).
+- La web publicada bloquea las conexiones a otros sitios con una política de seguridad (CSP), también en la parte que lee tus archivos.
 - El prompt sí lo lee la IA en la que lo pegas, con las condiciones de ese servicio.
 - El prompt pide que no salgan nombres ni temas íntimos, pero **revisa el vídeo antes de publicarlo**.
+- Si encuentras un fallo de seguridad, avísalo en privado como explica [SECURITY.md](SECURITY.md).
 
 ## Preguntas frecuentes
 
@@ -132,7 +133,7 @@ Escríbele a tu IA: «Devuélveme solo el bloque de código con el JSON». Despu
 <details>
 <summary><strong>No puedo crear o descargar el vídeo</strong></summary>
 
-Si has abierto la web desde Instagram o TikTok, usa «Abrir en el navegador». Funciona mejor en Chrome, Edge o Safari actualizados. Si tu navegador solo ofrece WebM, la web explica cómo convertirlo a MP4.
+Si has abierto la web desde Instagram o TikTok, usa «Abrir en el navegador». La web está probada en Edge, Brave y Firefox de ordenador (versiones de diciembre de 2026) y en un móvil; **Safari está sin probar**. Firefox solo ofrece WebM, y la web explica cómo convertirlo a MP4.
 </details>
 
 <details>
@@ -162,7 +163,7 @@ npm run build   # genera la web en dist/
 - El prompt que crea el vídeo está en `PROMPT.md`; la web lo lee de ahí. El que solo pide los textos está en `src/data/prompt.js`.
 - Los datos curiosos de ChatGPT siguen el formato que usa [chatgpt-exporter](https://github.com/pionxzh/chatgpt-exporter). Están probados con archivos ficticios, no con una exportación real.
 - Si deja de leerse un ZIP, mira `src/data/fieldMap.js`: ni OpenAI ni Anthropic documentan esos campos y pueden cambiar.
-- Si algo falla, abre una incidencia con el mensaje de error y tu navegador, **sin pegar tus conversaciones**.
+- Si algo falla, abre una incidencia con el mensaje de error y tu navegador, **sin pegar tus conversaciones**: las incidencias son públicas.
 
 ## Licencia
 

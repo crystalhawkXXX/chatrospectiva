@@ -23,6 +23,8 @@
 
 Everything runs in your browser: no server, accounts, cookies or analytics. The published site blocks connections to other sites with a Content Security Policy. The AI you paste the prompt into does read it, under its own terms. Check the video before you post it.
 
+Found a security problem? Report it privately as described in [SECURITY.md](SECURITY.md). Issues are public, so never paste your conversations there.
+
 ## Development
 
 Requires Node 22.12 or later.

@@ -1,0 +1,5 @@
+# Mismos saltos de línea en todos los equipos, para que la web compilada sea idéntica.
+* text=auto eol=lf
+*.gif binary
+*.png binary
+*.jpg binary

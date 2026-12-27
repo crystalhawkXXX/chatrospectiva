@@ -1,0 +1,42 @@
+name: Algo no funciona
+description: La web da un error, no lee tu archivo o el vídeo sale mal
+labels: [fallo]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Esta página es pública.** No pegues conversaciones, ni tu ZIP, ni la respuesta de tu IA, ni capturas donde se lean.
+        Con el mensaje de error y el navegador suele bastar.
+  - type: textarea
+    id: pasos
+    attributes:
+      label: Qué has hecho y qué ha pasado
+      description: Los pasos, uno por línea, y el mensaje de error tal cual aparece.
+    validations:
+      required: true
+  - type: dropdown
+    id: forma
+    attributes:
+      label: Cómo lo estabas haciendo
+      options:
+        - Con un prompt
+        - Con mis datos de ChatGPT
+        - Con mis datos de Claude
+        - Con el ejemplo de datos ficticios
+        - Con el prompt largo, dentro del chat
+    validations:
+      required: true
+  - type: input
+    id: equipo
+    attributes:
+      label: Dispositivo y navegador
+      placeholder: iPhone 15 con Safari, Android con Chrome, Windows con Edge…
+    validations:
+      required: true
+  - type: checkboxes
+    id: privacidad
+    attributes:
+      label: Antes de enviar
+      options:
+        - label: He comprobado que no he pegado conversaciones ni datos personales
+          required: true

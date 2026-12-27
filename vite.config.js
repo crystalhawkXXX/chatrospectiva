@@ -1,8 +1,11 @@
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 
-// En la versión compilada, el propio navegador bloquea cualquier conexión hacia fuera.
-const policy = "default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; media-src blob:; connect-src 'none'; base-uri 'none'; form-action 'none'";
+// En la versión compilada, el propio navegador bloquea cualquier conexión hacia fuera (connect-src 'none').
+// El hilo que lee las conversaciones se crea desde un blob (ver App.jsx): así hereda esta política.
+// Comprobado en Chromium y Firefox: uno cargado desde su propio archivo no la hereda y sí podría conectarse.
+// child-src repite worker-src para navegadores antiguos; data: en img-src es el icono de la pestaña.
+const policy = "default-src 'none'; script-src 'self'; worker-src blob:; child-src blob:; frame-src 'none'; style-src 'self'; font-src 'self'; img-src 'self' data:; media-src blob:; connect-src 'none'; base-uri 'none'; form-action 'none'";
 
 // Dirección pública de la web. En GitHub Actions sale del propio repositorio, así que una copia no tiene que tocar nada.
 const [owner, name] = (process.env.GITHUB_REPOSITORY ?? 'crystalhawkXXX/chatrospectiva').split('/');
@@ -35,5 +38,6 @@ export default defineConfig({
       transformIndexHtml: (html) => [{ tag: 'meta', attrs: { 'http-equiv': 'Content-Security-Policy', content: policy }, injectTo: 'head-prepend' }, ...sharePreview(html)],
     },
   ],
-  build: { target: 'es2022', chunkSizeWarningLimit: 1600 },
+  // Sin el apaño de precarga de módulos: no hace falta y era la única llamada de red del código compilado.
+  build: { target: 'es2022', chunkSizeWarningLimit: 1600, modulePreload: { polyfill: false } },
 });

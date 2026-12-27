@@ -3,6 +3,9 @@ import { AppError } from './errors.js';
 
 const REDOWNLOAD = 'Vuelve a descargarlo desde el enlace que recibiste. El enlace caduca a las 24 horas; si ya no funciona, pide otra exportación.';
 const corrupt = (detail) => new AppError(`El ZIP está dañado o incompleto (${detail}).`, REDOWNLOAD);
+// El índice se lee entero: una exportación real no se acerca a estos topes.
+const MAX_INDEX_ENTRIES = 200_000;
+const MAX_INDEX_BYTES = 64 * 1024 * 1024;
 
 const CRC_TABLE = Uint32Array.from({ length: 256 }, (_, n) => {
   let c = n;
@@ -40,6 +43,9 @@ export async function listZip(file) {
     offset = Number(z.getBigUint64(48, true));
   }
   if (offset + size > file.size) throw corrupt('faltan datos');
+  if (count > MAX_INDEX_ENTRIES || size > MAX_INDEX_BYTES) {
+    throw new AppError('El ZIP lleva demasiados archivos para leerlo en el navegador.', 'Descomprímelo en un ordenador y carga solo los archivos «conversations».');
+  }
 
   const dir = await view(file, offset, offset + size);
   const entries = [];
