@@ -118,6 +118,7 @@ export function mapMessage(raw, assistant = 'Claude') {
     who,
     time: parseDate(pick(raw, map.date)),
     text,
+    blocks: list,
     empty: !text.trim() && !list.length && !hasExtras,
     automatic: who === 0 && onlyToolResults,
   };

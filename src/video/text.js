@@ -4,12 +4,17 @@ export const HEIGHT = 1920;
 // Márgenes de Meta para 9:16: 14 % arriba, 35 % abajo y 6 % a cada lado.
 export const SAFE = { x: 65, y: 270, w: 950, h: 978 };
 
-const FAMILY = '"Bricolage Grotesque Variable", "Segoe UI", system-ui, sans-serif';
-export const font = (size, weight) => `${weight} ${size}px ${FAMILY}`;
+const FAMILIES = {
+  balloon: '"Bricolage Grotesque Variable", "Segoe UI", system-ui, sans-serif',
+  clay: '"Source Serif 4 Variable", Georgia, serif',
+};
+let family = FAMILIES.balloon;
+export const useTheme = (theme) => { family = FAMILIES[theme]; }; // Stage lo fija antes de medir y de dibujar
+export const font = (size, weight) => `${weight} ${size}px ${family}`;
 
 export async function loadFonts() {
   const sample = 'áéíóúñ¿¡0123456789';
-  await Promise.all([500, 800].map((w) => document.fonts.load(font(48, w), sample)));
+  await Promise.all(Object.values(FAMILIES).flatMap((name) => [500, 800].map((w) => document.fonts.load(`${w} 48px ${name}`, sample))));
 }
 
 // Quita saltos, caracteres de control y marcas invisibles que alteran la dirección del texto.
@@ -139,7 +144,9 @@ const easeOut = (t) => 1 - (1 - clamp(t)) ** 4;
 const settle = (t) => (t <= 0 ? 0 : 1 - Math.exp(-7 * t) * Math.cos(8 * t)); // llega, se pasa un poco y se asienta
 const delayOf = (i) => 0.1 + i * 0.13;
 const baseline = (item, n) => item.y + item.px * (item.leading * (n + 0.5) + 0.34);
-const linesOf = (item, local) => (item.count === undefined ? item.lines : [formatNumber(item.count * easeOut(local / 1.4))]);
+// `cycle`: frases que se turnan en la misma línea.
+const CYCLE = 0.9375;
+const linesOf = (item, local) => (item.cycle ? [item.cycle[Math.floor(Math.max(0, local) / CYCLE) % item.cycle.length]] : item.count === undefined ? item.lines : [formatNumber(item.count * easeOut(local / 1.4))]);
 const startX = (width, align) => (align === 'center' ? WIDTH / 2 - width / 2 : SAFE.x);
 
 // Letras que el mundo 3D dibuja como globos: posición del centro de cada una en píxeles.
@@ -219,7 +226,7 @@ export function drawItems(ctx, { items, align }, time, color, { wall, flatBalloo
         ctx.fill();
         ctx.fillStyle = wall;
         ctx.fillText(line, startX(width + 52, align) + 26, base);
-      } else drawLine(ctx, line, align === 'center' && item.width ? SAFE.x + 74 : startX(width, align), base, item.px, item.weight, local - n * 0.07);
+      } else drawLine(ctx, line, align === 'center' && item.width ? SAFE.x + 74 : startX(width, align), base, item.px, item.weight, (item.cycle ? local % CYCLE : local) - n * 0.07);
     });
   });
 }

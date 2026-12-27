@@ -27,8 +27,30 @@ export const SCENES = {
   summary: { wall: NIGHT, text: WHITE, letters: [LEMON], toys: [PINK, COBALT, TOMATO, MINT, LEMON] },
 };
 
+// Edición Claude: arcilla mate sobre papel, en tonos tierra. No usa logotipos ni figuras de Anthropic.
+const [SOIL, CREAM, CLAY, RUST, OAT, OLIVE, BLUE, PLUM, SAND, SUN] = ['#2b2320', '#fdf6e8', '#c65f3c', '#8c3318', '#f1e8d8', '#7d8a55', '#5f86a6', '#8d6f9e', '#dcb57c', '#ecb23f'];
+export const CLAUDE_SCENES = {
+  intro: { wall: '#b3512f', text: '#fffaf0', letters: [CREAM, '#f7d9a0', CREAM, '#f7d9a0'], toys: [OAT] },
+  messages: { wall: OAT, text: SOIL, letters: [RUST], toys: [CLAY, OLIVE, BLUE, SAND, PLUM] },
+  days: { wall: '#c3cba9', text: SOIL, letters: [RUST], toys: ['#e6ead6', CLAY] },
+  day: { wall: '#f0cfa4', text: SOIL, letters: [RUST], toys: [SUN, CREAM, CLAY] },
+  night: { wall: '#2f3850', text: CREAM, letters: ['#f0c27a'], toys: ['#f3e6c8', '#6d7fa3', CLAY] },
+  longest: { wall: '#b9d0d9', text: SOIL, letters: [RUST], toys: [CLAY, CREAM] },
+  thinking: { wall: SOIL, text: CREAM, letters: ['#eda27f'], toys: [CLAY, CREAM] },
+  searches: { wall: '#ebcf9a', text: SOIL, letters: [RUST], toys: [CLAY, CREAM] },
+  tics: { wall: '#d3c3de', text: SOIL, letters: ['#6d2b4d'], toys: [CLAY, SOIL] },
+  topics: { wall: OAT, text: SOIL, letters: [RUST], toys: [CLAY, OLIVE, BLUE, SAND, PLUM] },
+  word: { wall: '#ecc4ae', text: SOIL, letters: [RUST], toys: [CLAY, OLIVE, CREAM, BLUE] },
+  highlight: { wall: '#ebcf9a', text: SOIL, letters: [RUST], toys: [CREAM, CLAY, OLIVE] },
+  profile: { wall: '#b3512f', text: '#fffaf0', letters: [CREAM], toys: [OAT, SOIL] },
+  goal: { wall: '#c3cba9', text: SOIL, letters: [RUST, '#5a3568', RUST, '#5a3568'], toys: [CLAY, SUN] },
+  summary: { wall: SOIL, text: CREAM, letters: [SUN], toys: [CLAY, OLIVE, BLUE, SAND, PLUM] },
+};
+
+export const themeOf = (model) => (model?.assistant === 'Claude' ? 'clay' : 'balloon');
+
 // La escena del momento favorito es de día o de noche según la hora real.
-export const lookOf = (kind, model) => SCENES[kind === 'moment' ? (model.hour !== null && (model.hour >= 20 || model.hour < 7) ? 'night' : 'day') : kind];
+export const lookOf = (kind, model) => (themeOf(model) === 'clay' ? CLAUDE_SCENES : SCENES)[kind === 'moment' ? (model.hour !== null && (model.hour >= 20 || model.hour < 7) ? 'night' : 'day') : kind];
 
 const luminance = (hex) => {
   const [r, g, b] = [1, 3, 5].map((i) => {

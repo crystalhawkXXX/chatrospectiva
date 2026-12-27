@@ -17,6 +17,14 @@ export const FIELDS = [
   { key: 'favHour', label: 'Hora favorita', type: 'choice', options: Array.from({ length: 24 }, (_, h) => ({ value: h, label: hourName(h) })) },
   { key: 'longestCount', label: 'Mensajes de la conversación más larga', type: 'int' },
   { key: 'longestTitle', label: 'Título de la conversación más larga', type: 'text' },
+  { key: 'talkMinutes', label: 'Charla de más tiempo (minutos)', type: 'int', only: 'Claude' },
+  { key: 'claudeWords', label: 'Palabras que me escribió', type: 'int', only: 'Claude', max: 999999999 },
+  { key: 'thinkMinutes', label: 'Tiempo que pasó pensando (minutos)', type: 'int', only: 'Claude' },
+  { key: 'searches', label: 'Búsquedas en la web', type: 'int', only: 'Claude' },
+  { key: 'pages', label: 'Páginas web abiertas', type: 'int', only: 'Claude' },
+  { key: 'rightCount', label: 'Veces que me dio la razón', type: 'int', only: 'Claude' },
+  { key: 'dashes', label: 'Rayas largas (—) que usó', type: 'int', only: 'Claude' },
+  { key: 'thanks', label: 'Mensajes en los que le di las gracias', type: 'int', only: 'Claude' },
   { key: 'profile', label: 'Perfil', type: 'choice', options: PROFILES.map((p) => ({ value: p.id, label: p.name })) },
 ];
 
@@ -46,6 +54,8 @@ const RULES = [
   [['conversations', 'myMessages', 'claudeMessages'], (v) => v.conversations <= total(v), 'No puede haber más conversaciones que mensajes.'],
   [['conversations', 'myMessages', 'claudeMessages'], (v) => total(v) === 0 || v.conversations > 0, 'Con mensajes, hay al menos 1 conversación.'],
   [['longestCount', 'myMessages', 'claudeMessages'], (v) => v.longestCount <= total(v), 'La conversación más larga no puede superar el total de mensajes.'],
+  [['rightCount', 'claudeMessages'], (v) => v.rightCount <= v.claudeMessages, 'No puede darte la razón más veces que respuestas hay.'],
+  [['thanks', 'myMessages'], (v) => v.thanks <= v.myMessages, 'No puede haber más agradecimientos que mensajes míos.'],
 ];
 
 // Devuelve los valores finales y los errores. Una edición con error no se aplica.
@@ -133,6 +143,8 @@ export function buildModel({ stats, edits, hidden, isDemo, assistant = 'Claude' 
     hour,
     longestCount: positive('longestCount'),
     longestTitle: show('longestTitle') && positive('longestCount') ? values.longestTitle || '' : '',
+    ...(assistant === 'Claude' ? Object.fromEntries(FIELDS.filter((f) => f.only).map(({ key }) => [key, positive(key)])) : {}),
+    talkDetail: stats && positive('talkMinutes') && show('longestCount') && !edited.has('talkMinutes') ? { count: stats.talkCount, days: stats.talkDays } : null,
     topics: visibleTopics.map(({ name, count }) => ({ name, count })),
     profile: profile && show('profile') ? { name: profile.name, tagline: profile.tagline, reason: withReason ? profile.reason(profileInput, stats?.habits) : '' } : null,
     dataUntil: stats ? dayLabel(stats.lastDay) : null,

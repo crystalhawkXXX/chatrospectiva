@@ -7,7 +7,7 @@ const labelOf = (field, value) => {
 
 const EMPTY_TOPICS = Array.from({ length: 5 }, () => ({ name: '', count: '' }));
 
-export default function Editor({ stats, automaticProfile, topics, edits, errors, hidden, disabled, onEdit, onToggle, onReset }) {
+export default function Editor({ stats, assistant, automaticProfile, topics, edits, errors, hidden, disabled, onEdit, onToggle, onReset }) {
   const calculated = (key) => (key === 'profile' ? automaticProfile : stats?.[key]);
   const toggle = (key, name) => (
     <label className="show"><input type="checkbox" checked={!hidden.has(key)} onChange={() => onToggle(key)} aria-label={`Mostrar ${name}`} /> Mostrar</label>
@@ -23,7 +23,7 @@ export default function Editor({ stats, automaticProfile, topics, edits, errors,
       <h2>Revisa, corrige y oculta</h2>
       <p>Lo que escribas manda sobre lo calculado. Lo que no esté marcado como «Mostrar» no sale en la vista previa ni en el vídeo.</p>
       <div className="fields">
-        {FIELDS.map((field) => {
+        {FIELDS.filter((f) => !f.only || f.only === assistant).map((field) => {
           const { key, label, type } = field;
           const value = edits[key] ?? '';
           const error = errors[key];

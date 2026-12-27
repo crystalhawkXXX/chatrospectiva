@@ -1,10 +1,12 @@
 // Cálculos de 2026 a partir del dataset compacto. Todo es puro y reproducible.
+import { EXTRAS } from './extras.js';
 import { TOPICS } from './topics.js';
 
 export const YEAR = 2026;
 export const MIN_TOPIC_MESSAGES = 3;
 export const MIN_TOPICS = 2;
 export const MAX_TOPICS = 5;
+export const PAUSE_MINUTES = 30; // un hueco mayor entre dos mensajes ya no es la misma sesión
 
 export const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 export const WEEKDAYS = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
@@ -49,6 +51,8 @@ export function computeStats(dataset, timeZone) {
   const weekdays = new Array(7).fill(0);
   const topicCounts = new Array(TOPICS.length).fill(0);
   const perConversation = new Map();
+  const sums = { mine: {}, ai: {} };
+  for (const key of EXTRAS) sums.mine[key] = sums.ai[key] = 0;
   let myMessages = 0;
   let claudeMessages = 0;
   let withTopic = 0;
@@ -62,9 +66,12 @@ export function computeStats(dataset, timeZone) {
 
     lastTime = Math.max(lastTime, local);
     const id = dataset.conv[i];
-    const entry = perConversation.get(id) ?? { count: 0, first: Infinity };
+    const entry = perConversation.get(id) ?? { count: 0, first: Infinity, times: [] };
     entry.count++;
     entry.first = Math.min(entry.first, time);
+    entry.times.push(time);
+    const side = dataset.who[i] === 0 ? sums.mine : sums.ai;
+    for (const key of EXTRAS) side[key] += dataset.extras?.[key][i] ?? 0;
     perConversation.set(id, entry);
 
     if (dataset.who[i] === 1) {
@@ -97,6 +104,16 @@ export function computeStats(dataset, timeZone) {
     if (better) longest = { id, count, first };
   }
 
+  // Tiempo de charla: suma de los huecos entre mensajes seguidos, sin las pausas largas.
+  let talk = { minutes: 0, count: 0, days: 0 };
+  for (const { times, count } of perConversation.values()) {
+    times.sort((a, b) => a - b);
+    let ms = 0;
+    for (let i = 1; i < times.length; i++) if (times[i] - times[i - 1] < PAUSE_MINUTES * 60000) ms += times[i] - times[i - 1];
+    const minutes = Math.round(ms / 60000);
+    if (minutes > talk.minutes) talk = { minutes, count, days: new Set(times.map((t) => Math.floor(toLocal(t) / DAY))).size };
+  }
+
   const topics = TOPICS.map((topic, i) => ({ ...topic, count: topicCounts[i], order: i }))
     .filter((topic) => topic.count >= MIN_TOPIC_MESSAGES)
     .sort((a, b) => b.count - a.count || a.order - b.order)
@@ -114,6 +131,16 @@ export function computeStats(dataset, timeZone) {
     favHour: myMessages ? firstMax(hours) : null,
     longestCount: longest.count,
     longestTitle: dataset.titles[longest.id] ?? '',
+    talkMinutes: talk.minutes || null,
+    talkCount: talk.count,
+    talkDays: talk.days,
+    claudeWords: sums.ai.words || null,
+    thinkMinutes: Math.round(sums.ai.thinking / 60) || null,
+    searches: sums.ai.searches || null,
+    pages: sums.ai.pages || null,
+    rightCount: sums.ai.right || null,
+    dashes: sums.ai.dashes || null,
+    thanks: sums.mine.thanks || null,
     topics: topics.length >= MIN_TOPICS ? topics : [],
     lastDay: Math.floor(lastTime / DAY) - FIRST_DAY,
     daily,

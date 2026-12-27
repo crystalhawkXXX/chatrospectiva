@@ -1,6 +1,7 @@
 // Convierte los archivos de la exportación en un «dataset» compacto, sin guardar el texto de los mensajes.
 import { AppError } from './errors.js';
 import { CHATGPT_MAP, FIELD_MAP, mapConversation, mapMessage, pick } from './fieldMap.js';
+import { EXTRAS, readExtras } from './extras.js';
 import { streamJson } from './jsonStream.js';
 import { topicMask } from './topics.js';
 import { isZip, listZip, readZipEntry } from './zip.js';
@@ -53,6 +54,7 @@ function createDataset() {
     conv: [],
     topics: [],
     titles: [],
+    extras: Object.fromEntries(EXTRAS.map((key) => [key, []])),
     report: {
       files: [], conversations: 0, emptyConversations: 0, messages: 0, duplicates: 0, invalidDates: 0,
       emptyMessages: 0, automatic: 0, unknownSender: 0, withoutId: 0, unrecognized: 0, missingParts: 0,
@@ -100,6 +102,8 @@ function createCollector() {
       data.who.push(message.who);
       data.conv.push(index);
       data.topics.push(message.who === 0 ? topicMask(message.text) : 0);
+      const extras = readExtras(message);
+      for (const key of EXTRAS) data.extras[key].push(extras[key]);
     }
     return true;
   }

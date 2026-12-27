@@ -4,13 +4,37 @@ export const FPS = 30;
 export const BPM = 128;
 export const SCENE_SECONDS = 7.5;
 export const LAST_SECONDS = 7; // 8 escenas → 59,5 s, por debajo del máximo de 60 s
+const BAR = 240 / BPM;
+export const MAX_SCENES = 11;
+
+// Con más de 8 escenas, cada bloque de 15 s (8 compases) se reparte entre 3: una breve y dos normales.
+const QUICK = ['intro', 'days', 'tics', 'moment'];
+function barsFor(kinds) {
+  if (kinds.length <= 8) return kinds.map(() => 4);
+  const bars = [];
+  let left = kinds.length - 8; // bloques de tres
+  for (let i = 0; i < kinds.length;) {
+    if (left-- <= 0) { bars.push(4, 4); i += 2; continue; }
+    const block = kinds.slice(i, i + 3);
+    const quick = Math.max(0, block.findIndex((kind) => QUICK.includes(kind)));
+    bars.push(...block.map((_, n) => (n === quick ? 2 : 3)));
+    i += 3;
+  }
+  return bars;
+}
+
+// Orden de la edición con datos curiosos: se alternan cifras, comparaciones y guiños.
+const ORDER = ['messages', 'longest', 'days', 'thinking', 'searches', 'moment', 'tics', 'topics', 'profile'];
 
 export function planScenes(m) {
   const kinds = [];
   if (m.conversations || m.myMessages || m.claudeMessages) kinds.push('messages');
   if (m.activeDays || m.longestStreak) kinds.push('days');
   if (m.month || m.weekday || m.hour !== null) kinds.push('moment');
-  if (m.longestCount) kinds.push('longest');
+  if (m.longestCount || m.talkMinutes) kinds.push('longest');
+  if (m.thinkMinutes) kinds.push('thinking');
+  if (m.searches) kinds.push('searches');
+  if (m.rightCount || m.dashes) kinds.push('tics');
   if (m.topics.length) kinds.push('topics');
   if (m.profile) kinds.push('profile');
   // Modo prompt: temas, palabra, momento, perfil y reto.
@@ -19,11 +43,15 @@ export function planScenes(m) {
   if (m.goal) kinds.push('goal');
   if (!kinds.length) return { scenes: [], duration: 0, frames: 0 };
 
-  const scenes = ['intro', ...kinds, 'summary'].map((kind, i, all) => ({
-    kind,
-    start: i * SCENE_SECONDS,
-    duration: i === all.length - 1 ? LAST_SECONDS : SCENE_SECONDS,
-  }));
+  if (m.thinkMinutes || m.searches || m.rightCount || m.dashes) kinds.sort((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b));
+  const all = ['intro', ...kinds, 'summary'].slice(-MAX_SCENES);
+  const bars = barsFor(all);
+  let start = 0;
+  const scenes = all.map((kind, i) => {
+    const scene = { kind, start, duration: bars[i] * BAR - (i === all.length - 1 ? SCENE_SECONDS - LAST_SECONDS : 0) };
+    start += scene.duration;
+    return scene;
+  });
   const duration = scenes.reduce((n, s) => n + s.duration, 0);
   return { scenes, duration, frames: Math.round(duration * FPS) };
 }

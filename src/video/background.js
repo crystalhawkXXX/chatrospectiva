@@ -1,10 +1,12 @@
 // El mundo de globos. Todo depende solo del tiempo, así que la vista previa y el vídeo salen iguales.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { CLAY_SCENES, clayMaterial } from './clay.js';
 import { inflate } from './inflate.js';
 import { simulate } from './physics.js';
-import { INK, LEMON, WHITE } from './palette.js';
+import { INK, LEMON, themeOf, WHITE } from './palette.js';
 import { BPM } from './plan.js';
+import { PROPS } from './props.js';
 import { font, HEIGHT, WIDTH } from './text.js';
 
 const BLACK = '#04010c';
@@ -54,7 +56,10 @@ export class Background3D {
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(35, WIDTH / HEIGHT, 0.1, 80);
     this.createStudio();
-    this.vinyl = new THREE.MeshPhysicalMaterial({ roughness: 0.34, clearcoat: 1, clearcoatRoughness: 0.12, envMapIntensity: 0.95 });
+    const { material: clay, boil } = clayMaterial(new THREE.MeshStandardMaterial({ roughness: 0.86, envMapIntensity: 0.62 }));
+    this.boil = boil;
+    this.materials = { balloon: new THREE.MeshPhysicalMaterial({ roughness: 0.34, clearcoat: 1, clearcoatRoughness: 0.12, envMapIntensity: 0.95 }), clay };
+    this.theme = 'balloon';
 
     this.meshes = new Map();
     this.pools = {
@@ -82,6 +87,7 @@ export class Background3D {
     this.dummy = new THREE.Object3D();
     this.parent = new THREE.Object3D();
     this.matrix = new THREE.Matrix4();
+    this.layer = new THREE.Matrix4();
     this.color = new THREE.Color();
     this.tracks = new Map();
     this.ruler = document.createElement('canvas').getContext('2d');
@@ -126,7 +132,7 @@ export class Background3D {
   mesh(name, create = this.pools[name], max = 90) {
     let mesh = this.meshes.get(name);
     if (!mesh) {
-      mesh = new THREE.InstancedMesh(create(), this.vinyl, max);
+      mesh = new THREE.InstancedMesh(create(), this.materials[this.theme], max);
       mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(max * 3), 3);
       mesh.frustumCulled = false;
       mesh.castShadow = true;
@@ -157,9 +163,43 @@ export class Background3D {
     this.parent.updateMatrix();
   }
 
+  // Píxeles del vídeo → unidades del mundo, en el plano del texto.
+  place(x, y) {
+    return [(x - WIDTH / 2) / PX, (HEIGHT / 2 - y) / PX, 1 / PX];
+  }
+
+  // Objeto por capas de props.js. Con `scale` 1 ocupa 2 unidades.
+  prop(name, [x, y, z], [rx, ry, rz], scale) {
+    if (scale < 1e-3) return;
+    this.dummy.position.set(x, y, z);
+    this.dummy.rotation.set(rx, ry, rz);
+    this.dummy.scale.setScalar(scale);
+    this.dummy.updateMatrix();
+    const base = this.matrix.multiplyMatrices(this.parent.matrix, this.dummy.matrix).clone();
+    PROPS[name].forEach((part, i) => {
+      const mesh = this.mesh(`prop:${name}:${i}`, () => {
+        const size = 116;
+        const g = inflate((ctx) => {
+          ctx.translate(8, 8);
+          if (part.turn) { ctx.translate(50, 50); ctx.rotate(part.turn); ctx.translate(-50, -50); }
+          ctx.lineCap = ctx.lineJoin = 'round';
+          if (part.d) ctx.fill(new Path2D(part.d));
+          if (part.s) { ctx.lineWidth = part.w; ctx.stroke(new Path2D(part.s)); }
+          if (part.t) { ctx.font = font(part.px, 800); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(part.t, part.x, part.y); }
+        }, size, size, { steps: 180, puff: part.puff ?? 0.6 });
+        return g.scale(1 / 50, 1 / 50, 1 / 50);
+      }, 26);
+      if (mesh.count >= mesh.instanceMatrix.count) return;
+      this.layer.makeTranslation(0, 0, part.z ?? 0);
+      mesh.setMatrixAt(mesh.count, this.layer.premultiply(base));
+      mesh.setColorAt(mesh.count, this.color.set(part.c));
+      mesh.count++;
+    });
+  }
+
   // Globo con forma de letra: 1 unidad = 1 em, centrado en el ancho de la letra y en la altura de las mayúsculas.
   glyph(char, em = EM) {
-    return this.mesh(`${em}:${char}`, () => {
+    return this.mesh(`${this.theme}${em}:${char}`, () => {
       this.ruler.font = font(em, 800);
       const advance = this.ruler.measureText(char).width;
       const [W, H] = [Math.ceil(advance + em * 0.5), Math.ceil(em * 1.5)];
@@ -195,6 +235,7 @@ export class Background3D {
     const squash = 1 + 0.07 * beat * hop;
     this.group(x, y + jump, z, -gaze[1] * 0.2, gaze[0] * 0.35 + Math.sin(t * 1.4) * 0.08, Math.sin((t / BEAT / 4) * TAU) * 0.07, size);
     this.put('bubble', [0, 0, 0], [0, 0, 0], [squash, 2 - squash, 1.1], color);
+    if (this.theme === 'clay') for (const side of [-1, 1]) this.put('capsule', [side * 1.12, -0.1 + Math.sin(t * 6.7 + side) * 0.05, 0.1], [0, 0, side * (0.75 + 0.25 * Math.sin(t * 3.35 + side))], [0.2, 0.24, 0.2], color);
     const blink = t % 2.8 > 2.66 ? 0.12 : 1;
     const [gx, gy] = [gaze[0] * 0.1, gaze[1] * 0.08];
     for (const side of [-1, 1]) {
@@ -221,21 +262,29 @@ export class Background3D {
 
   pile(kind, t, bodies, options) {
     const at = this.track(`${kind}:${bodies.map((b) => b.r.toFixed(2)).join()}`, bodies.map((b) => b.r), options);
-    bodies.forEach(({ r, mesh, scale = 1, color, spin = 1 }, i) => {
+    bodies.forEach(({ r, mesh, prop, scale = 1, color, spin = 1 }, i) => {
       const p = at(i, t);
       const s = r * scale;
-      this.put(mesh, [p.x, p.y, p.z], [Math.sin(i + t) * 0.18, Math.sin(i * 2 + t * 0.8) * 0.35, p.spin * spin], [s, s, s], color);
+      if (prop) this.prop(prop, [p.x, p.y, p.z], [Math.sin(i + t) * 0.18, Math.sin(i * 2 + t * 0.8) * 0.35, p.spin * spin], s);
+      else this.put(mesh, [p.x, p.y, p.z], [Math.sin(i + t) * 0.18, Math.sin(i * 2 + t * 0.8) * 0.35, p.spin * spin], [s, s, s], color);
     });
   }
 
   render(kind, t, look, model, balloons = [], panel = null) {
-    for (const mesh of this.meshes.values()) mesh.count = 0;
+    this.theme = themeOf(model);
+    this.boil(t);
+    this.wall.material.opacity = this.theme === 'clay' ? 0.13 : 0.17;
+    for (const mesh of this.meshes.values()) {
+      mesh.count = 0;
+      mesh.material = this.materials[this.theme];
+    }
     this.camera.position.set(Math.sin(t * 0.5) * 0.35, Math.sin(t * 0.37) * 0.2, CAMERA_Z);
     this.camera.lookAt(0, 0, 0);
     this.wall.position.z = -0.85;
     this.group();
     this.letters(balloons, t, look);
-    this[kind](t, look, model, panel);
+    // La edición Claude cambia algunas escenas; si no tiene la suya, vale la común.
+    if (this.theme !== 'clay' || !CLAY_SCENES[kind] || CLAY_SCENES[kind](this, t, look, model, panel) === false) this[kind](t, look, model, panel);
     for (const mesh of this.meshes.values()) {
       mesh.instanceMatrix.needsUpdate = true;
       mesh.instanceColor.needsUpdate = true;
@@ -375,7 +424,7 @@ export class Background3D {
 
   summary(t, { toys }) {
     this.pile('summary', t, Array.from({ length: 26 }, (_, i) => ({ r: 0.48 + (i % 4) * 0.07, mesh: i % 3 ? 'crumb' : 'ball', scale: i % 3 ? 1.12 : 1, color: pick(toys, i), spin: 0.45 })));
-    this.mascot(t, { y: -3.55 - (1 - spring(t - 1.3)) * 5, z: 2, size: 1.25, color: LEMON, gaze: [Math.sin(t) * 0.4, 0.2] });
+    this.mascot(t, { y: -3.55 - (1 - spring(t - 1.3)) * 5, z: 2, size: 1.25, color: this.theme === 'clay' ? toys[0] : LEMON, gaze: [Math.sin(t) * 0.4, 0.2] });
   }
 
   dispose() {
@@ -386,7 +435,7 @@ export class Background3D {
     }
     this.wall.geometry.dispose();
     this.wall.material.dispose();
-    this.vinyl.dispose();
+    for (const material of Object.values(this.materials)) material.dispose();
     this.sun.dispose();
     this.environment.dispose();
     this.renderer.dispose();
@@ -395,7 +444,7 @@ export class Background3D {
 
   // Al cambiar de contenido se liberan las letras y paneles que ya no hacen falta.
   setContent() {
-    if (this.meshes.size < 60) return;
+    if (this.meshes.size < 160) return;
     for (const [name, mesh] of this.meshes) {
       if (!name.includes(':')) continue;
       this.scene.remove(mesh);

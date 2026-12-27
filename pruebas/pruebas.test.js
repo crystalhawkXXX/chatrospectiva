@@ -8,8 +8,9 @@ import { buildAnswerModel, extractPrompt, parseAnswer, PROMPT } from '../src/dat
 import { readExport } from '../src/data/reader.js';
 import { computeStats, MONTHS, WEEKDAYS } from '../src/data/stats.js';
 import { topicMask } from '../src/data/topics.js';
-import { contrast, SCENES } from '../src/video/palette.js';
+import { CLAUDE_SCENES, contrast, SCENES } from '../src/video/palette.js';
 import { planScenes } from '../src/video/plan.js';
+import { compareTime, compareWords, PROPS } from '../src/video/props.js';
 
 const read = (name) => readFileSync(new URL(name, import.meta.url));
 const fixture = read('./conversations-prueba.json');
@@ -163,18 +164,62 @@ test('las ediciones mandan, se validan y lo oculto no llega al modelo', async ()
   assert.equal(model(null, { myMessages: '10', activeDays: '4' }).model.activeDays, 4);
 });
 
-test('el vídeo dura menos de 60 s, respeta los cortes de 15 s y nunca pasa de 8 escenas', () => {
-  const stats = computeStats(createDemoDataset(), 'UTC');
-  const plan = planScenes(model(stats).model);
-  assert.equal(plan.scenes.length, 8);
-  assert.ok(plan.duration <= 60);
-  for (let cut = 15; cut < plan.duration; cut += 15) assert.ok(plan.scenes.some((s) => s.start === cut));
+test('el vídeo dura menos de 60 s y siempre hay un cambio de escena cada 15 s', () => {
+  for (const [assistant, scenes] of [['ChatGPT', 8], ['Claude', 11]]) {
+    const { model: m } = buildModel({ stats: computeStats(createDemoDataset(assistant), 'UTC'), edits: {}, hidden: new Set(), isDemo: true, assistant });
+    for (let n = 0; n <= 6; n++) {
+      // Se van quitando datos: el reparto tiene que cuadrar con cualquier número de escenas.
+      const keys = ['dashes', 'searches', 'thinkMinutes', 'month', 'longestStreak', 'activeDays'].slice(0, n);
+      const plan = planScenes({ ...m, ...Object.fromEntries(keys.map((key) => [key, null])), ...(n ? { rightCount: null } : {}) });
+      if (!n) assert.equal(plan.scenes.length, scenes);
+      assert.ok(plan.duration <= 60);
+      plan.scenes.forEach((s, i) => assert.equal(s.start + s.duration, plan.scenes[i + 1]?.start ?? plan.duration));
+      assert.ok(plan.scenes.every((s) => s.duration >= 3.75));
+      for (let cut = 15; cut < plan.duration; cut += 15) assert.ok(plan.scenes.some((s) => s.start === cut), `${assistant} ${n} ${cut}`);
+    }
+  }
   const small = planScenes(model(null, { myMessages: '3' }).model);
   assert.deepEqual(small.scenes.map((s) => s.kind), ['intro', 'messages', 'profile', 'summary']);
 });
 
+test('datos curiosos de Claude: tiempo, pensando, búsquedas, razón y rayas', async () => {
+  const at = (clock) => `2026-05-04T${clock}:00Z`;
+  const text = (value) => ({ type: 'text', text: value });
+  const message = (uuid, sender, clock, ...content) => ({ uuid, sender, created_at: at(clock), text: '', content });
+  const chat = [{ uuid: 'c', name: 'x', created_at: at('10:00'), chat_messages: [
+    message('1', 'human', '10:00', text('Hola, gracias')),
+    message('2', 'assistant', '10:20', { type: 'thinking', thinking: 'mmm', start_timestamp: at('10:10'), stop_timestamp: at('10:15') }, { type: 'tool_use', name: 'web_search', input: {} }, { type: 'tool_use', name: 'web_fetch', input: {} }, text('Tienes toda la razón — perdona')),
+    message('3', 'human', '12:00', text('Sigue')), // más de media hora después: pausa
+    message('4', 'assistant', '12:29', { type: 'thinking', thinking: 'mmm', start_timestamp: at('12:20'), stop_timestamp: at('12:10') }, text('No tienes razón')),
+  ] }];
+  const dataset = await load(JSON.stringify(chat));
+  assert.ok(!JSON.stringify(dataset).includes('perdona')); // no se guarda el texto
+  const stats = computeStats(dataset, 'UTC');
+  const want = { talkMinutes: 49, talkCount: 4, talkDays: 1, thinkMinutes: 5, searches: 1, pages: 1, rightCount: 1, dashes: 1, thanks: 1, claudeWords: 8 };
+  for (const [key, value] of Object.entries(want)) assert.equal(stats[key], value, key);
+
+  const claude = (hidden, edits = {}) => buildModel({ stats, edits, hidden: new Set(hidden), isDemo: false, assistant: 'Claude' }).model;
+  assert.ok(planScenes(claude([])).scenes.some((s) => s.kind === 'thinking'));
+  const none = claude(['talkMinutes', 'thinkMinutes', 'searches', 'rightCount', 'dashes']);
+  assert.deepEqual([none.talkMinutes, none.talkDetail, none.thinkMinutes, none.searches], [null, null, null, null]);
+  assert.ok(planScenes(none).scenes.every((s) => !['thinking', 'searches', 'tics'].includes(s.kind)));
+  assert.equal(claude([], { talkMinutes: '90' }).talkDetail, null); // el detalle calculado no acompaña a un dato editado
+  const other = buildModel({ stats, edits: {}, hidden: new Set(), isDemo: false, assistant: 'ChatGPT' }).model;
+  assert.equal(other.thinkMinutes, null);
+});
+
+test('las comparaciones no exageran y tienen su figura', () => {
+  assert.equal(compareTime(9), null);
+  assert.equal(compareTime(194).text, 'ir de Madrid a Barcelona en AVE');
+  assert.equal(compareTime(400).text, 'ver Titanic dos veces');
+  for (let minutes = 10; minutes < 2000; minutes += 5) assert.ok(PROPS[compareTime(minutes).prop]);
+  assert.equal(compareWords(1000), null);
+  assert.equal(compareWords(1100000).text, 'casi 3 veces el Quijote');
+  assert.equal(compareWords(400000).text, 'más que el Quijote entero');
+});
+
 test('contraste: 4,5:1 en el texto y 3:1 en las letras de globo', () => {
-  for (const [name, s] of Object.entries(SCENES)) {
+  for (const [name, s] of [...Object.entries(SCENES), ...Object.entries(CLAUDE_SCENES)]) {
     const behind = name === 'highlight' ? s.toys[0] : s.wall; // aquí el texto va sobre el bocadillo
     assert.ok(contrast(s.text, behind) >= 4.5, `${name} ${contrast(s.text, behind).toFixed(2)}`);
     if (name === 'topics' || name === 'highlight') continue; // no llevan letras de globo

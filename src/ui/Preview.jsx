@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { sceneAt } from '../video/plan.js';
 import { HEIGHT, SAFE, WIDTH } from '../video/text.js';
 
-const NAMES = { intro: 'Intro', messages: 'Mensajes', days: 'Días y racha', moment: 'Momento favorito', longest: 'Conversación más larga', topics: 'Temas', profile: 'Perfil', word: 'Palabra del año', highlight: 'Momento del año', goal: 'Reto para 2027', summary: 'Resumen' };
+const NAMES = { intro: 'Intro', messages: 'Mensajes', days: 'Días y racha', moment: 'Momento favorito', longest: 'Conversación más larga', topics: 'Temas', thinking: 'Tiempo pensando', searches: 'Búsquedas', tics: 'Manías de Claude', profile: 'Perfil', word: 'Palabra del año', highlight: 'Momento del año', goal: 'Reto para 2027', summary: 'Resumen' };
 const pct = (value, total) => `${(100 * value) / total}%`;
 const clock = (s) => `0:${String(Math.floor(s)).padStart(2, '0')}`;
 

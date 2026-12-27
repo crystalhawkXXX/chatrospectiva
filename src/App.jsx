@@ -183,7 +183,7 @@ export default function App() {
             {mode === 'prompt'
               ? <PromptCard assistant={assistant} disabled={busy} error={answerError} onAssistant={setAssistant} onAnswer={applyAnswer} onManual={fillByHand} />
               : <Loader service={service} onService={setAssistant} source={source} dataset={dataset} stats={stats} loading={loading} error={loadError} disabled={busy} onFiles={openFiles} onCancel={stopWorker} onManual={() => start('manual', null)} />}
-            <button type="button" className="link" disabled={busy} onClick={() => start('demo', createDemoDataset())}>Ver un ejemplo con datos ficticios</button>
+            <button type="button" className="link" disabled={busy} onClick={() => start('demo', createDemoDataset(service))}>Ver un ejemplo con datos ficticios</button>
             {source === 'demo' && <p className="note">Estás viendo datos ficticios. El vídeo lleva la marca «DEMO» en todas las escenas.</p>}
           </section>
           {source !== 'none' && (
@@ -196,7 +196,7 @@ export default function App() {
                   {model.dataUntil && <p>{source === 'demo' ? 'Datos ficticios' : 'Hay datos de 2026'} hasta el {model.dataUntil}.</p>}
                 </section>
               )}
-              {source === 'prompt' ? <AnswerEditor answer={answer} disabled={busy} onChange={setAnswer} /> : <Editor stats={stats} automaticProfile={automaticProfile} topics={topics} edits={edits} errors={errors} hidden={hidden} disabled={busy} onEdit={(key, value) => setEdits((old) => ({ ...old, [key]: value }))} onToggle={toggle} onReset={() => setEdits({})} />}
+              {source === 'prompt' ? <AnswerEditor answer={answer} disabled={busy} onChange={setAnswer} /> : <Editor stats={stats} automaticProfile={automaticProfile} topics={topics} edits={edits} assistant={statsModel.assistant} errors={errors} hidden={hidden} disabled={busy} onEdit={(key, value) => setEdits((old) => ({ ...old, [key]: value }))} onToggle={toggle} onReset={() => setEdits({})} />}
               <Exporter formats={formats} formatId={formatId} onFormat={setFormatId} job={job} result={result} error={exportError} ready={fontsReady && plan.scenes.length > 0 && !hasErrors} onExport={download} onCancel={() => abort.current?.abort()} />
               {hasErrors && <p className="note">Corrige o restablece los campos marcados para poder descargar.</p>}
             </>

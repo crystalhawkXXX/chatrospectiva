@@ -60,6 +60,7 @@ export const EMPTY_MODEL = {
   assistant: 'Claude', fromPrompt: false, isDemo: false, conversations: null, myMessages: null, claudeMessages: null, activeDays: null, longestStreak: null,
   month: null, weekday: null, hour: null, longestCount: null, longestTitle: '', topics: [], profile: null, dataUntil: null, daily: null, hours: null,
   word: null, highlight: null, goal: null,
+  talkMinutes: null, talkDetail: null, claudeWords: null, thinkMinutes: null, searches: null, pages: null, rightCount: null, dashes: null, thanks: null,
 };
 
 // Al copiar, a veces cambian las comillas rectas por tipográficas o quedan comas de más.

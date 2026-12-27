@@ -1,9 +1,11 @@
 // Texto de cada escena. Solo usa el modelo ya filtrado: lo oculto no llega hasta aquí.
+import { compareTime, compareWords } from './props.js';
 import { cleanText, formatNumber } from './text.js';
 
 const plural = (n, one, many) => (n === 1 ? one : many);
 const capital = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 const count = (n, one, many) => `${formatNumber(n)} ${plural(n, one, many)}`;
+const timeText = (minutes) => [minutes >= 60 && `${formatNumber(Math.floor(minutes / 60))} h`, (minutes % 60 || minutes < 60) && `${minutes % 60} min`].filter(Boolean).join(' ');
 const hourText = (h) => `${h}:00–${h}:59`;
 
 const text = (value, size, extra = {}) => ({ type: 'text', text: value, size, weight: 800, maxLines: 2, leading: 1.06, gap: 26, ...extra });
@@ -17,6 +19,10 @@ const SCENES = {
   intro: (m) => [lead(`Así fue mi año con ${m.assistant}`, { size: 92 }), balloon('2026', 540, { fixed: ['20', '26'], maxLines: 2, leading: 0.76 })],
 
   messages(m) {
+    if (m.claudeWords && m.myMessages) {
+      const like = compareWords(m.claudeWords);
+      return [lead('Este año le escribí a Claude'), number(m.myMessages), lead(plural(m.myMessages, 'mensaje', 'mensajes')), body(`Me contestó con ${formatNumber(m.claudeWords)} palabras${like ? `: ${like.text}` : ''}.`)];
+    }
     const replies = m.claudeMessages && `Me respondió ${count(m.claudeMessages, 'vez', 'veces')}`;
     const talks = m.conversations && `en ${count(m.conversations, 'conversación', 'conversaciones')}`;
     if (m.myMessages) {
@@ -51,10 +57,31 @@ const SCENES = {
 
   longest(m) {
     const title = cleanText(m.longestTitle);
+    if (m.talkMinutes) {
+      const like = compareTime(m.talkMinutes);
+      const d = m.talkDetail;
+      return [
+        lead('Nuestra charla más larga'), balloon(timeText(m.talkMinutes), 300), ...(like ? [body(`Me daba tiempo a ${like.text}.`)] : []),
+        small(d ? `${count(d.count, 'mensaje', 'mensajes')}${d.days > 1 ? ` repartidos en ${d.days} días` : ''}, sin contar las pausas` : 'Sin contar las pausas'),
+      ];
+    }
     return [
       lead('Mi conversación más larga'), ...(title ? [text(`«${title}»`, 84, { min: 54, maxLines: 4, weight: 500 })] : []),
       number(m.longestCount, title ? 360 : 480), body(plural(m.longestCount, 'mensaje de 2026', 'mensajes de 2026, entre los dos'), 2),
     ];
+  },
+
+  thinking: (m) => [
+    lead('Claude se pasó pensando'), balloon(timeText(m.thinkMinutes), 300), lead('antes de contestarme'),
+    { ...body('Dándole vueltas…', 1), cycle: ['Cavilando…', 'Rumiando…', 'Atando cabos…', 'Dándole vueltas…', 'Consultándolo…'] },
+  ],
+
+  searches: (m) => [lead('Por mí, Claude buscó en internet'), number(m.searches), lead(plural(m.searches, 'vez', 'veces')), ...(m.pages ? [body(`Y abrió ${count(m.pages, 'página', 'páginas')} para contestarme.`)] : [])],
+
+  tics(m) {
+    const thanks = m.thanks ? [small(`Yo le di las gracias en ${count(m.thanks, 'mensaje', 'mensajes')}`)] : [];
+    if (!m.rightCount) return [lead('A Claude se le escaparon'), number(m.dashes), lead(plural(m.dashes, 'raya larga', 'rayas largas')), ...thanks];
+    return [lead('Claude me dio la razón'), number(m.rightCount), lead(plural(m.rightCount, 'vez', 'veces')), ...(m.dashes ? [body(`Y usó ${count(m.dashes, 'raya larga', 'rayas largas')} —no lo puede evitar—.`)] : []), ...thanks];
   },
 
   topics: (m) => [
@@ -75,11 +102,14 @@ const SCENES = {
     const cells = [];
     const add = (label, value, wide = false) => value && cells.push({ label, value: String(value), wide });
     add('Mis mensajes', m.myMessages && formatNumber(m.myMessages));
-    add('Sus respuestas', m.claudeMessages && formatNumber(m.claudeMessages));
+    if (!m.claudeWords) add('Sus respuestas', m.claudeMessages && formatNumber(m.claudeMessages));
+    add('Sus palabras', m.claudeWords && formatNumber(m.claudeWords));
     add('Conversaciones', m.conversations && formatNumber(m.conversations));
     add('Días activos', m.activeDays && formatNumber(m.activeDays));
     add('Racha más larga', m.longestStreak && count(m.longestStreak, 'día', 'días'));
-    add(m.activeDays === 1 ? 'Mes' : 'Mes favorito', m.month && capital(m.month));
+    add('Charla más larga', m.talkMinutes && timeText(m.talkMinutes));
+    add('Pensando', m.thinkMinutes && timeText(m.thinkMinutes));
+    if (!m.thinkMinutes) add(m.activeDays === 1 ? 'Mes' : 'Mes favorito', m.month && capital(m.month));
     add(m.activeDays === 1 ? 'Hora' : 'Hora favorita', m.hour !== null && `${m.hour}:00`);
     if (m.fromPrompt) m.topics.slice(0, 4).forEach((t, i) => add(`Tema ${i + 1}`, t.name));
     else add('Tema principal', m.topics[0]?.name);

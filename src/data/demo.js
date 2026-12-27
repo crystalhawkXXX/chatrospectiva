@@ -1,4 +1,5 @@
 // Datos FICTICIOS para el modo demo. Pasan por los mismos cálculos que los reales.
+import { EXTRAS } from './extras.js';
 import { TOPICS } from './topics.js';
 
 export function seededRandom(seed) {
@@ -11,9 +12,10 @@ export function seededRandom(seed) {
   };
 }
 
-export function createDemoDataset() {
+export function createDemoDataset(assistant = 'ChatGPT') {
   const random = seededRandom(2026);
-  const data = { times: [], who: [], conv: [], topics: [], titles: [], report: null };
+  const data = { assistant, times: [], who: [], conv: [], topics: [], titles: [], extras: Object.fromEntries(EXTRAS.map((key) => [key, []])), report: null };
+  const facts = seededRandom(7); // aparte, para no alterar el resto de la demo
   const bit = (id) => 1 << TOPICS.findIndex((t) => t.id === id);
   const favorites = ['food', 'food', 'code', 'code', 'code', 'travel', 'writing', 'games', 'study'].map(bit);
 
@@ -25,6 +27,9 @@ export function createDemoDataset() {
       data.who.push(i % 2);
       data.conv.push(id);
       data.topics.push(i % 2 === 0 && random() < 0.6 ? topic : 0);
+      const [mine, luck] = [i % 2 === 0, facts()];
+      const extras = { words: mine ? 12 + luck * 40 : 150 + luck * 260, thinking: mine ? 0 : luck * 14, searches: Number(!mine && luck > 0.8), pages: Number(!mine && luck > 0.92), dashes: mine ? 0 : luck * 3, right: Number(!mine && luck < 0.02), thanks: Number(mine && luck < 0.03) };
+      for (const key of EXTRAS) data.extras[key].push(Math.round(extras[key]));
       time += 20000 + Math.floor(random() * 60000);
     }
   };

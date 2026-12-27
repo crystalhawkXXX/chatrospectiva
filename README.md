@@ -11,6 +11,12 @@ Gratis, sin registro y sin instalar nada.</p>
 
 <p align="center"><sub>Ejemplo con datos inventados. El vídeo real lleva música y va a 30 fps.</sub></p>
 
+Si subes tus datos de **Claude**, el vídeo cambia de estilo: arcilla sobre papel, con datos y animaciones propios.
+
+<p align="center">
+  <img src="docs/ejemplo-claude.gif" width="270" alt="Vídeo de ejemplo de la edición Claude, en arcilla y con datos inventados: libros apilados, engranajes, una lupa que busca y un objeto para cada tema">
+</p>
+
 ## Con ChatGPT, Gemini o Copilot
 
 La IA escribe los textos y **la web crea el vídeo en tu móvil**. Solo hace falta que la IA conteste con texto, así que no gastas el límite de sus herramientas.
@@ -41,6 +47,15 @@ El mismo prompt sirve para ChatGPT, pero **con la cuenta gratis no es fiable**: 
 ## Con cifras exactas: sube tu exportación
 
 ChatGPT y Claude te dejan descargar tus conversaciones, también con la cuenta gratis. La web las lee en tu dispositivo, sin enviarlas a ningún sitio, y cuenta tus mensajes, días activos, racha y hora favorita.
+
+La exportación de Claude trae más detalles, así que su vídeo también puede mostrar:
+
+- cuánto duró vuestra charla más larga y qué te habría dado tiempo a hacer;
+- cuánto tiempo pasó pensando y cuántas veces buscó en internet;
+- cuántas palabras te escribió, comparadas con un libro;
+- cuántas veces te dio la razón y cuántas rayas largas (—) usó.
+
+Puedes corregir u ocultar cada dato antes de crear el vídeo.
 
 | | ChatGPT | Claude |
 |---|---|---|
@@ -80,7 +95,7 @@ flowchart LR
 Todos estos pasos ocurren en tu navegador:
 
 - **Lectura:** la respuesta o el ZIP se leen en tu dispositivo. Los archivos grandes se procesan por partes para no bloquear la página.
-- **Imagen:** tus palabras y cifras se convierten en globos 3D hinchados por código, sin modelos ni imágenes. Cada fotograma se dibuja con Three.js y canvas. La vista previa y el vídeo usan el mismo código.
+- **Imagen:** tus palabras y cifras se convierten en globos 3D hinchados por código (en Claude, en figuras de arcilla), sin modelos ni imágenes. Cada fotograma se dibuja con Three.js y canvas. La vista previa y el vídeo usan el mismo código.
 - **Música:** se compone por código, a 128 pulsaciones por minuto, y cada escena entra a compás.
 - **Vídeo:** el navegador lo codifica fotograma a fotograma y comprueba que esté completo antes de descargarlo.
 
@@ -149,6 +164,6 @@ npm run build   # genera la web en dist/
 
 ## Licencia
 
-[MIT](LICENSE). Usa React y Three.js (MIT), Mediabunny (MPL-2.0) y la tipografía Bricolage Grotesque (OFL-1.1).
+[MIT](LICENSE). Usa React y Three.js (MIT), Mediabunny (MPL-2.0) y las tipografías Bricolage Grotesque y Source Serif 4 (OFL-1.1).
 
 Proyecto independiente y no oficial, sin relación con OpenAI, Anthropic, Google, Microsoft, Meta ni Spotify. Las marcas son de sus propietarios.
