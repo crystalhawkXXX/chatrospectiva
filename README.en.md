@@ -4,7 +4,7 @@
 
 [**Open the web app**](https://crystalhawkxxx.github.io/chatrospectiva/) · [Prompt for Claude](PROMPT.md) · [Leer en español](README.md)
 
-<img src="docs/ejemplo-chat.gif" width="250" alt="Sample video made with the prompt and invented data">
+<img src="docs/ejemplo.gif" width="270" alt="Sample video made with the web app and invented data">
 
 > The prompt, the web app and the video are in Spanish for now.
 
