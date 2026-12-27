@@ -6,7 +6,7 @@ Gratis, sin registro y sin instalar nada.</p>
 <p align="center"><a href="https://crystalhawkxxx.github.io/chatrospectiva/"><strong>Abrir la web</strong></a> · <a href="PROMPT.md">Prompt para Claude</a> · <a href="README.en.md">English</a></p>
 
 <p align="center">
-  <img src="docs/ejemplo-chat.gif" width="250" alt="Vídeo de ejemplo creado con el prompt, con datos inventados: portada, temas, palabra, momento, perfil, reto y resumen">
+  <img src="docs/ejemplo.gif" width="270" alt="Vídeo de ejemplo creado con la web, con globos 3D y datos inventados: portada, temas, palabra, momento, perfil, reto y resumen">
 </p>
 
 <p align="center"><sub>Ejemplo con datos inventados. El vídeo real lleva música y va a 30 fps.</sub></p>
@@ -21,8 +21,6 @@ La IA escribe los textos y **la web crea el vídeo en tu móvil**. Solo hace fal
 4. Corrige lo que quieras y pulsa «Descargar historia» o «Compartir».
 
 <p align="center">
-  <img src="docs/ejemplo.gif" width="230" alt="Vídeo de ejemplo creado con la web, con fondos 3D y datos inventados">
-  &nbsp;&nbsp;
   <img src="docs/movil.png" width="189" alt="La web en un móvil">
 </p>
 
@@ -31,6 +29,12 @@ La IA escribe los textos y **la web crea el vídeo en tu móvil**. Solo hace fal
 1. Abre [**el prompt**](PROMPT.md) y pulsa el botón de copiar del recuadro.
 2. Pégalo en un chat nuevo de Claude, con la memoria y la creación de archivos activadas en Ajustes.
 3. Espera unos minutos y descarga el vídeo del propio chat.
+
+Este vídeo es más sencillo que el de la web:
+
+<p align="center">
+  <img src="docs/ejemplo-chat.gif" width="225" alt="Vídeo de ejemplo creado dentro del chat con el prompt largo, más sencillo y con datos inventados">
+</p>
 
 El mismo prompt sirve para ChatGPT, pero **con la cuenta gratis no es fiable**: en una prueba real se agotó el límite de análisis de datos antes de terminar el vídeo. Si te pasa, copia los textos que te haya dado y pégalos en la web.
 
@@ -52,7 +56,7 @@ Cuando tengas el ZIP, abre la web, entra en «Con mis datos» y elígelo sin des
 |---|---|---|---|
 | **Para quién** | Claude, o ChatGPT de pago | ChatGPT gratis, Gemini y Copilot | Quien quiera cifras exactas |
 | **Quién crea el vídeo** | ChatGPT o Claude | Tu navegador | Tu navegador |
-| **Qué muestra** | Temas, palabra, momento, perfil y reto | Lo mismo, con fondos 3D | Mensajes, días activos, racha, hora favorita… |
+| **Qué muestra** | Temas, palabra, momento, perfil y reto | Lo mismo, con globos 3D | Mensajes, días activos, racha, hora favorita… |
 | **De dónde sale** | De lo que la IA recuerda | De lo que la IA recuerda | De contar tus mensajes |
 
 Lo que recuerda una IA puede tener errores. Por eso el prompt no pide cifras: no puede contar tus chats y se las inventaría.
@@ -74,7 +78,7 @@ flowchart LR
 Todos estos pasos ocurren en tu navegador:
 
 - **Lectura:** la respuesta o el ZIP se leen en tu dispositivo. Los archivos grandes se procesan por partes para no bloquear la página.
-- **Imagen:** cada fotograma se dibuja con Three.js y canvas. La vista previa y el vídeo usan el mismo código.
+- **Imagen:** tus palabras y cifras se convierten en globos 3D hinchados por código, sin modelos ni imágenes. Cada fotograma se dibuja con Three.js y canvas. La vista previa y el vídeo usan el mismo código.
 - **Música:** se compone por código, a 128 pulsaciones por minuto, y cada escena entra a compás.
 - **Vídeo:** el navegador lo codifica fotograma a fotograma y comprueba que esté completo antes de descargarlo.
 
@@ -133,7 +137,7 @@ npm run build   # genera la web en dist/
 | Carpeta | Contenido |
 |---|---|
 | `src/data/` | Prompt, lectura de archivos, cálculos y perfiles |
-| `src/video/` | Escenas, fondos 3D, música y exportación |
+| `src/video/` | Escenas, globos 3D, música y exportación |
 | `src/ui/` | Pantallas de la web |
 | `pruebas/` | Datos de prueba ficticios y sus resultados esperados |
 

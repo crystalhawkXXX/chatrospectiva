@@ -8,7 +8,7 @@ import { buildAnswerModel, extractPrompt, parseAnswer, PROMPT } from '../src/dat
 import { readExport } from '../src/data/reader.js';
 import { computeStats, MONTHS, WEEKDAYS } from '../src/data/stats.js';
 import { topicMask } from '../src/data/topics.js';
-import { contrast, SCENES, SHADE } from '../src/video/palette.js';
+import { contrast, SCENES } from '../src/video/palette.js';
 import { planScenes } from '../src/video/plan.js';
 
 const read = (name) => readFileSync(new URL(name, import.meta.url));
@@ -154,11 +154,12 @@ test('el vídeo dura menos de 60 s, respeta los cortes de 15 s y nunca pasa de 8
   assert.deepEqual(small.scenes.map((s) => s.kind), ['intro', 'messages', 'profile', 'summary']);
 });
 
-test('el contraste entre texto y cualquier color de fondo es de 4,5:1 o más', () => {
+test('contraste: 4,5:1 en el texto y 3:1 en las letras de globo', () => {
   for (const [name, s] of Object.entries(SCENES)) {
-    for (const color of [...s.background, ...s.shapes, ...(name === 'days' ? [s.accent] : [])]) {
-      for (const shade of [1, SHADE]) assert.ok(contrast(s.text, color, shade) >= 4.5, `${name} ${color} ${contrast(s.text, color, shade).toFixed(2)}`);
-    }
+    const behind = name === 'highlight' ? s.toys[0] : s.wall; // aquí el texto va sobre el bocadillo
+    assert.ok(contrast(s.text, behind) >= 4.5, `${name} ${contrast(s.text, behind).toFixed(2)}`);
+    if (name === 'topics' || name === 'highlight') continue; // no llevan letras de globo
+    for (const color of s.letters) assert.ok(contrast(color, s.wall) >= 3, `${name} ${color} ${contrast(color, s.wall).toFixed(2)}`);
   }
 });
 

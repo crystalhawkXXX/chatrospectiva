@@ -1,11 +1,12 @@
-// Compone cada fotograma: fondo + figuras + texto + transición. Vista previa y exportación usan este mismo código.
-import { Background2D, Background3D } from './background.js';
-import { SCENES } from './palette.js';
+// Compone cada fotograma: pared + globos + texto + transición. Vista previa y exportación usan este mismo código.
+import { Background3D } from './background.js';
+import { Background2D } from './flat.js';
+import { INK, lookOf } from './palette.js';
 import { sceneAt } from './plan.js';
-import { sceneItems } from './scenes.js';
-import { drawItems, HEIGHT, layout, WIDTH } from './text.js';
+import { sceneItems, sceneOptions } from './scenes.js';
+import { balloonsAt, dotsAt, drawItems, HEIGHT, layout, WIDTH } from './text.js';
 
-const WIPE = 0.45;
+const WIPE = 0.5;
 
 export class Stage {
   constructor(canvas, { force2D = false } = {}) {
@@ -29,13 +30,23 @@ export class Stage {
   setContent(model, plan) {
     this.model = model;
     this.plan = plan;
-    this.layouts = plan.scenes.map(({ kind }) => layout(this.ctx, sceneItems(kind, model)));
+    this.background.setContent();
+    this.layouts = plan.scenes.map(({ kind }) => {
+      const placed = layout(this.ctx, sceneItems(kind, model), sceneOptions(kind));
+      return { ...placed, dots: dotsAt(placed) };
+    });
   }
 
-  gradient(kind) {
-    const fill = this.ctx.createLinearGradient(0, 0, WIDTH * 0.4, HEIGHT);
-    SCENES[kind].background.forEach((color, i) => fill.addColorStop(i, color));
-    return fill;
+  // Pared de estudio: el color pleno, con un poco más de luz detrás de los globos.
+  drawWall(color) {
+    const { ctx } = this;
+    ctx.fillStyle = color;
+    ctx.fillRect(0, 0, WIDTH, HEIGHT);
+    const glow = ctx.createRadialGradient(WIDTH / 2, HEIGHT * 0.74, 0, WIDTH / 2, HEIGHT * 0.74, HEIGHT * 0.62);
+    glow.addColorStop(0, 'rgba(255,255,255,0.16)');
+    glow.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, WIDTH, HEIGHT);
   }
 
   render(time) {
@@ -49,26 +60,57 @@ export class Stage {
     const index = sceneAt(plan, time);
     const { kind, start, duration } = plan.scenes[index];
     const t = time - start;
+    const look = lookOf(kind, model);
+    const placed = this.layouts[index];
 
-    ctx.fillStyle = this.gradient(kind);
-    ctx.fillRect(0, 0, WIDTH, HEIGHT);
-    this.background.render(kind, t, model);
+    this.background.render(kind, t, look, model, this.is3D ? balloonsAt(ctx, placed, t) : [], placed);
+    this.drawWall(look.wall);
     ctx.drawImage(this.background.canvas, 0, 0);
-    drawItems(ctx, this.layouts[index], t, SCENES[kind].text, SCENES[kind].background[0]);
-
-    // Transición: un bocadillo con el color de la escena siguiente crece hasta llenar la pantalla.
-    const next = plan.scenes[index + 1];
-    const p = (t - (duration - WIPE)) / (WIPE - 1 / 30);
-    if (next && p > 0) {
-      const size = 1500 * Math.min(1, p) ** 2.2;
-      ctx.fillStyle = this.gradient(next.kind);
+    if (!this.is3D && placed.box) {
+      ctx.fillStyle = look.toys[0];
       ctx.beginPath();
-      ctx.roundRect(WIDTH / 2 - size, HEIGHT * 0.62 - size, size * 2, size * 2, size * 0.3);
-      ctx.moveTo(WIDTH / 2 - size * 0.5, HEIGHT * 0.62 + size * 0.98);
-      ctx.lineTo(WIDTH / 2 - size * 0.75, HEIGHT * 0.62 + size * 1.4);
-      ctx.lineTo(WIDTH / 2, HEIGHT * 0.62 + size * 0.98);
+      ctx.roundRect(placed.box.x, placed.box.y, placed.box.w, placed.box.h, 90);
       ctx.fill();
     }
+    if (!this.is3D) {
+      placed.dots.forEach(({ x, y, r, delay }, i) => {
+        if (t < delay) return;
+        ctx.fillStyle = look.toys[i];
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fill();
+      });
+    }
+    drawItems(ctx, placed, t, look.text, { wall: look.wall, flatBalloons: this.is3D ? null : look.letters[0] });
+
+    // Transición: tres bocadillos, uno dentro de otro, se hinchan hasta que el último llena la pantalla.
+    const next = plan.scenes[index + 1];
+    if (!next) return;
+    const p = (t - (duration - WIPE)) / (WIPE - 1 / 30);
+    if (p <= 0) return;
+    const coming = lookOf(next.kind, model);
+    [coming.letters[0], coming.toys[1] ?? INK, coming.wall].forEach((color, i) => {
+      const q = Math.min(1, Math.max(0, p * 1.35 - i * 0.175));
+      if (q > 0) this.drawBubble(color, 1650 * q ** 2.4, (1 - q) * -0.5);
+    });
+  }
+
+  drawBubble(color, size, angle) {
+    const { ctx } = this;
+    ctx.save();
+    ctx.translate(WIDTH / 2, HEIGHT * 0.6);
+    ctx.rotate(angle);
+    ctx.scale(size, size);
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.roundRect(-1, -0.95, 2, 1.8, 0.62);
+    ctx.fill();
+    ctx.beginPath(); // el pico, aparte: así no se resta del cuerpo
+    ctx.moveTo(-0.5, 0.7);
+    ctx.quadraticCurveTo(-0.55, 1.1, -0.82, 1.22);
+    ctx.quadraticCurveTo(-0.2, 1.2, 0.05, 0.7);
+    ctx.fill();
+    ctx.restore();
   }
 
   dispose() {

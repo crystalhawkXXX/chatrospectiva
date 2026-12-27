@@ -3,111 +3,110 @@ import { cleanText, formatNumber } from './text.js';
 
 const plural = (n, one, many) => (n === 1 ? one : many);
 const capital = (text) => text.charAt(0).toUpperCase() + text.slice(1);
-
-const kicker = (text) => ({ type: 'text', text, size: 60, weight: 500, maxLines: 2, leading: 1.12, gap: 18 });
-const big = (text, size = 170, maxLines = 2) => ({ type: 'text', text, size, min: 64, weight: 800, maxLines, leading: 0.98, gap: 20 });
-const number = (n, size = 330) => ({ ...big(formatNumber(n), size, 1), count: n, leading: 0.9 });
-const body = (text, maxLines = 3) => ({ type: 'text', text, size: 56, weight: 500, maxLines, leading: 1.16, gap: 34 });
-const small = (text) => ({ type: 'text', text, size: 36, min: 32, weight: 500, maxLines: 2, leading: 1.25, gap: 8 });
-const row = (label, value, size = 58) => ({ type: 'row', label, value: String(value), size, gap: 6 });
-
-const days = (n) => `${formatNumber(n)} ${plural(n, 'día', 'días')}`;
+const count = (n, one, many) => `${formatNumber(n)} ${plural(n, one, many)}`;
 const hourText = (h) => `${h}:00–${h}:59`;
 
-const BUILDERS = {
-  intro: (m) => [
-    kicker(`Mi año con ${m.assistant}`),
-    big('Así fue mi 2026', 230, 2),
-    body(m.isDemo ? 'Así quedaría tu vídeo. Estas cifras son inventadas.' : 'Preguntas, ideas y respuestas de todo un año.'),
-  ],
+const text = (value, size, extra = {}) => ({ type: 'text', text: value, size, weight: 800, maxLines: 2, leading: 1.06, gap: 26, ...extra });
+const lead = (value, extra) => text(value, 74, extra);
+const balloon = (value, size = 400, extra = {}) => text(value, size, { balloon: true, min: 44, maxLines: 1, leading: 0.94, gap: 22, ...extra });
+const number = (n, size) => balloon(formatNumber(n), size, { count: n });
+const body = (value, maxLines = 4) => text(value, 54, { weight: 500, maxLines, leading: 1.18, gap: 24 });
+const small = (value) => text(value, 36, { min: 32, weight: 500, leading: 1.25, gap: 8 });
+
+const SCENES = {
+  intro: (m) => [lead(`Así fue mi año con ${m.assistant}`, { size: 92 }), balloon('2026', 540, { fixed: ['20', '26'], maxLines: 2, leading: 0.76 })],
 
   messages(m) {
-    const items = [];
-    const rows = [];
+    const replies = m.claudeMessages && `Me respondió ${count(m.claudeMessages, 'vez', 'veces')}`;
+    const talks = m.conversations && `en ${count(m.conversations, 'conversación', 'conversaciones')}`;
     if (m.myMessages) {
-      items.push(kicker(`Este año le envié a ${m.assistant}`), number(m.myMessages), body(plural(m.myMessages, 'mensaje mío', 'mensajes míos'), 1));
-      if (m.claudeMessages) rows.push(row(`Respuestas de ${m.assistant}`, formatNumber(m.claudeMessages)));
-      if (m.conversations) rows.push(row('Conversaciones', formatNumber(m.conversations)));
-    } else if (m.claudeMessages) {
-      items.push(kicker(`Este año ${m.assistant} me dio`), number(m.claudeMessages), body(plural(m.claudeMessages, 'respuesta', 'respuestas'), 1));
-      if (m.conversations) rows.push(row('Conversaciones', formatNumber(m.conversations)));
-    } else {
-      items.push(kicker('Este año tuve'), number(m.conversations), body(plural(m.conversations, `conversación con ${m.assistant}`, `conversaciones con ${m.assistant}`), 1));
+      const extra = replies ? `${replies}${talks ? ` ${talks}` : ''}.` : talks ? `Todo ${talks}.` : '';
+      return [lead(`Este año le envié a ${m.assistant}`), number(m.myMessages), lead(plural(m.myMessages, 'mensaje', 'mensajes')), ...(extra ? [body(extra)] : [])];
     }
-    return [...items, ...rows];
+    if (m.claudeMessages) return [lead(`${m.assistant} me dio`), number(m.claudeMessages), lead(plural(m.claudeMessages, 'respuesta', 'respuestas')), ...(talks ? [body(`Todo ${talks}.`)] : [])];
+    return [lead('Este año tuve'), number(m.conversations), lead(plural(m.conversations, `conversación con ${m.assistant}`, `conversaciones con ${m.assistant}`))];
   },
 
   days(m) {
-    if (!m.activeDays) return [kicker('Mi racha más larga'), number(m.longestStreak), body(plural(m.longestStreak, 'día', 'días seguidos'), 1)];
-    const items = [kicker(`Hablé con ${m.assistant}`), number(m.activeDays), body(plural(m.activeDays, 'día de 2026', 'días distintos de 2026'), 1)];
-    if (m.activeDays === 1) items.push(body('Uno basta para empezar.', 1));
-    else if (m.longestStreak === 1) items.push(body('Siempre en días sueltos, sin repetir al siguiente.', 2));
-    else if (m.longestStreak) items.push(row('Racha más larga', `${days(m.longestStreak)} seguidos`));
+    if (!m.activeDays) return [lead('Mi racha más larga'), number(m.longestStreak, 520), lead(plural(m.longestStreak, 'día', 'días seguidos'))];
+    const items = [lead(`Hablé con ${m.assistant}`), number(m.activeDays, 520), lead(plural(m.activeDays, 'día de 2026', 'días distintos de 2026'))];
+    if (m.activeDays === 1) items.push(body('Uno basta para empezar.'));
+    else if (m.longestStreak === 1) items.push(body('Siempre en días sueltos, sin repetir al siguiente.'));
+    else if (m.longestStreak) items.push(body(`Mi racha más larga: ${count(m.longestStreak, 'día', 'días')} sin fallar.`));
     return items;
   },
 
   moment(m) {
     // Con un solo día no hay «favoritos»: se cuenta cuándo fue.
     const single = m.activeDays === 1;
-    const items = [];
-    if (m.hour !== null) items.push(kicker(single ? 'Todo pasó sobre las' : 'Mi hora favorita'), big(`${m.hour}:00`, 330, 1));
-    else items.push(kicker(single ? 'Todo pasó en' : 'Mi momento favorito'), big(capital(m.month ?? m.weekday), 230, 1));
-    if (!single) items.push(body(m.hour !== null ? `Entre las ${hourText(m.hour).replace('–', ' y las ')} envié más mensajes que a ninguna otra hora.` : 'Cuando más mensajes envié.'));
-    if (m.weekday && (m.hour !== null || m.month)) items.push(row(single ? 'Día' : 'Día favorito', capital(m.weekday)));
-    if (m.month && m.hour !== null) items.push(row(single ? 'Mes' : 'Mes favorito', capital(m.month)));
-    return items;
-  },
-
-  longest(m) {
-    const items = [kicker('Mi conversación más larga')];
-    if (cleanText(m.longestTitle)) items.push({ ...big(`«${cleanText(m.longestTitle)}»`, 96, 4), min: 60, leading: 1.06 });
-    items.push(number(m.longestCount, 290), body(plural(m.longestCount, 'mensaje de 2026', `mensajes de 2026, entre los míos y los de ${m.assistant}`), 2));
-    return items;
-  },
-
-  topics(m) {
-    const max = Math.max(...m.topics.map((t) => t.count));
+    const when = [m.weekday && `los ${m.weekday}${/s$/.test(m.weekday) ? '' : 's'}`, m.month && `en ${m.month}`].filter(Boolean).join(' y ');
+    const was = [m.weekday && `un ${m.weekday}`, m.month && `${m.weekday ? 'de' : 'en'} ${m.month}`].filter(Boolean).join(' ');
+    if (m.hour === null) return [lead(single ? 'Todo pasó en' : 'Mi momento favorito'), balloon(capital(m.month ?? m.weekday), 300), ...(m.month && m.weekday ? [body(single ? `Fue ${was}.` : `Y sobre todo, los ${m.weekday}${/s$/.test(m.weekday) ? '' : 's'}.`)] : [])];
     return [
-      kicker('De qué le hablé'),
-      big(m.topics.length === 1 ? 'Mi gran tema' : 'Mis temas del año', 120, 1),
-      ...m.topics.map((t, i) => (m.fromPrompt ? { ...row(t.name, `${i + 1}.º`, 66), gap: 22 } : { ...row(t.name, formatNumber(t.count), 60), share: t.count / max, gap: 12 })),
-      small(m.fromPrompt ? `Por orden, según ${m.assistant}` : 'Mensajes míos que mencionan cada tema'),
+      lead(single ? 'Todo pasó sobre las' : 'Mi hora favorita'), balloon(`${m.hour}:00`, 420),
+      ...(single ? [] : [body(`Entre las ${hourText(m.hour).replace('–', ' y las ')} envié más mensajes que a ninguna otra hora.`)]),
+      ...(when ? [body(single ? `Fue ${was}.` : `Más que nunca, ${when}.`, 2)] : []),
     ];
   },
 
-  profile(m) {
-    const items = [kicker('Mi perfil de 2026'), big(m.profile.name, 190, 3), body(m.profile.tagline)];
-    if (m.profile.reason) items.push(small(m.profile.reason));
-    return items;
+  longest(m) {
+    const title = cleanText(m.longestTitle);
+    return [
+      lead('Mi conversación más larga'), ...(title ? [text(`«${title}»`, 84, { min: 54, maxLines: 4, weight: 500 })] : []),
+      number(m.longestCount, title ? 360 : 480), body(plural(m.longestCount, 'mensaje de 2026', 'mensajes de 2026, entre los dos'), 2),
+    ];
   },
 
-  word: (m) => [kicker('Mi palabra del año'), big(capital(m.word.text), 250, 1), ...(m.word.reason ? [body(m.word.reason, 4)] : [])],
+  topics: (m) => [
+    lead(m.topics.length === 1 ? 'Mi gran tema' : 'De lo que más hablamos', { gap: 44, maxLines: 1 }),
+    ...m.topics.map((t, i) => ({ type: 'row', label: t.name, value: m.fromPrompt ? '' : formatNumber(t.count), size: [112, 98, 86, 76, 68][i], gap: 20 })),
+    { ...small(m.fromPrompt ? `Por orden, según ${m.assistant}` : 'Mensajes míos que mencionan cada tema'), size: 38 },
+  ],
 
-  highlight: (m) => [kicker('El momento del año'), big(m.highlight, 104, 7), small(`Elegido por ${m.assistant}`)],
+  profile: (m) => [lead('Mi perfil de 2026'), balloon(m.profile.name, 230, { maxLines: 3, min: 70, leading: 0.92 }), body(m.profile.tagline), ...(m.profile.reason ? [small(m.profile.reason)] : [])],
 
-  goal: (m) => [kicker('Mi reto para 2027'), big(m.goal, 118, 6), small(`Propuesto por ${m.assistant}`)],
+  word: (m) => [lead('Mi año en una palabra'), balloon(capital(m.word.text), 340), ...(m.word.reason ? [body(m.word.reason)] : [])],
+
+  highlight: (m) => [text('El momento del año', 50, { gap: 30 }), text(m.highlight, 112, { min: 50, maxLines: 8, leading: 1.02, gap: 34 }), small(`Elegido por ${m.assistant}`)],
+
+  goal: (m) => [lead('Mi reto para 2027', { size: 62, weight: 500 }), text(m.goal, 132, { min: 56, maxLines: 6, leading: 1 }), small(`Propuesto por ${m.assistant}`)],
 
   summary(m) {
-    const rows = [];
-    const add = (label, value) => value && rows.push(row(label, value, 48));
+    const cells = [];
+    const add = (label, value, wide = false) => value && cells.push({ label, value: String(value), wide });
     add('Mis mensajes', m.myMessages && formatNumber(m.myMessages));
-    add(`Respuestas de ${m.assistant}`, m.claudeMessages && formatNumber(m.claudeMessages));
+    add('Sus respuestas', m.claudeMessages && formatNumber(m.claudeMessages));
     add('Conversaciones', m.conversations && formatNumber(m.conversations));
     add('Días activos', m.activeDays && formatNumber(m.activeDays));
-    add('Racha más larga', m.longestStreak && days(m.longestStreak));
+    add('Racha más larga', m.longestStreak && count(m.longestStreak, 'día', 'días'));
     add(m.activeDays === 1 ? 'Mes' : 'Mes favorito', m.month && capital(m.month));
-    add(m.activeDays === 1 ? 'Hora' : 'Hora favorita', m.hour !== null && hourText(m.hour));
-    if (m.fromPrompt) m.topics.forEach((t, i) => add(`Tema ${i + 1}`, t.name));
+    add(m.activeDays === 1 ? 'Hora' : 'Hora favorita', m.hour !== null && `${m.hour}:00`);
+    if (m.fromPrompt) m.topics.slice(0, 4).forEach((t, i) => add(`Tema ${i + 1}`, t.name));
     else add('Tema principal', m.topics[0]?.name);
     add('Palabra del año', m.word && capital(m.word.text));
-    add('Perfil', m.profile?.name);
+    add('Perfil', m.profile?.name, true);
+    const pairs = [];
+    for (const cell of cells) {
+      const last = pairs.at(-1);
+      if (!cell.wide && last?.cells.length === 1) last.cells.push(cell);
+      else pairs.push({ type: 'pair', cells: [cell], size: 76, gap: 26 });
+    }
     const origin = m.isDemo ? 'Datos ficticios de demostración.' : m.fromPrompt ? `Según lo que recuerda ${m.assistant}.` : m.dataUntil ? `Datos hasta el ${m.dataUntil}.` : '';
-    return [big(`Mi 2026 con ${m.assistant}`, 104, 1), ...rows, small(`${origin} Resumen no oficial.`.trim())];
+    return [lead(`Mi 2026 con ${m.assistant}`, { size: 96, maxLines: 1, gap: 40 }), ...pairs, small(`${origin} Resumen no oficial.`.trim())];
   },
 };
 
+const OPTIONS = {
+  topics: { align: 'left' },
+  goal: { align: 'left' },
+  summary: { align: 'left' },
+  highlight: { align: 'center', boxed: true },
+};
+
+export const sceneOptions = (kind) => OPTIONS[kind] ?? {};
+
 export function sceneItems(kind, model) {
-  const items = BUILDERS[kind](model);
-  if (model.isDemo) items.unshift({ type: 'text', badge: true, text: 'DEMO · datos ficticios', size: 38, min: 38, weight: 800, maxLines: 1, leading: 1.6, gap: 20 });
+  const items = SCENES[kind](model);
+  if (model.isDemo) items.unshift({ type: 'text', badge: true, text: 'DEMO con datos ficticios', size: 40, min: 40, weight: 800, maxLines: 1, leading: 1.6, gap: 26 });
   return items;
 }

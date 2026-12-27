@@ -52,16 +52,32 @@ function wrap(ctx, text, width) {
   return { lines, broken };
 }
 
+// Reparte las palabras para que la última línea no se quede con una suelta.
+function balance(ctx, text, width, lines) {
+  if (lines.length < 2) return lines;
+  let best = lines;
+  for (let w = width * 0.97; w > width * 0.5; w -= width * 0.03) {
+    const next = wrap(ctx, text, w);
+    if (next.lines.length !== lines.length || next.broken) break;
+    best = next.lines;
+  }
+  return best;
+}
+
+// Los globos se inflan hacia fuera: se les deja algo menos de ancho.
+const widthOf = (item) => item.width ?? (item.balloon ? SAFE.w - 40 : SAFE.w);
+
 function layoutText(ctx, item, scale) {
   const text = cleanText(item.text);
   const min = Math.min(item.size, item.min ?? 40);
-  for (let size = item.size; ; size = Math.max(min, size * 0.93)) {
+  const width = widthOf(item);
+  for (let size = item.size; ; size = Math.max(min, size * 0.94)) {
     ctx.font = font(size * scale, item.weight);
-    const { lines, broken } = wrap(ctx, text, SAFE.w);
+    const { lines, broken } = item.fixed ? { lines: item.fixed, broken: false } : wrap(ctx, text, width);
     const fits = lines.length <= item.maxLines && !broken;
     if (!fits && size > min) continue;
-    const shown = lines.slice(0, item.maxLines);
-    if (lines.length > item.maxLines) shown[item.maxLines - 1] = ellipsize(ctx, `${shown[item.maxLines - 1]} ${lines[item.maxLines]}`, SAFE.w);
+    const shown = (item.fixed || !fits ? lines : balance(ctx, text, width, lines)).slice(0, item.maxLines);
+    if (lines.length > item.maxLines) shown[item.maxLines - 1] = ellipsize(ctx, `${shown[item.maxLines - 1]} ${lines[item.maxLines]}`, width);
     const px = size * scale;
     return { ...item, px, lines: shown, height: shown.length * px * item.leading };
   }
@@ -69,65 +85,141 @@ function layoutText(ctx, item, scale) {
 
 function layoutRow(ctx, item, scale) {
   const px = item.size * scale;
-  ctx.font = font(px, 800);
-  const value = ellipsize(ctx, cleanText(item.value), SAFE.w * 0.6);
+  const indent = px * 0.95;
+  ctx.font = font(px * 0.62, 500);
+  const value = cleanText(item.value);
   const valueWidth = ctx.measureText(value).width;
-  ctx.font = font(px, 500);
-  const label = ellipsize(ctx, cleanText(item.label), SAFE.w - valueWidth - 36);
-  return { ...item, px, value, label, height: px * (item.share === undefined ? 1.52 : 1.95) };
+  // Un nombre largo encoge antes que cortarse.
+  let labelPx = px;
+  const width = SAFE.w - indent - valueWidth - 30;
+  ctx.font = font(px, 800);
+  labelPx = Math.max(px * 0.55, Math.min(px, (px * width) / ctx.measureText(cleanText(item.label)).width));
+  ctx.font = font(labelPx, 800);
+  return { ...item, px, labelPx, indent, value, label: ellipsize(ctx, cleanText(item.label), width), height: px * 1.16 };
 }
 
-// Coloca los elementos de arriba abajo; si no caben, reduce todo a la vez.
-export function layout(ctx, items) {
+function layoutPair(ctx, item, scale) {
+  const px = item.size * scale;
+  const half = item.cells.length === 1 ? SAFE.w : SAFE.w / 2 - 18;
+  const cells = item.cells.map(({ label, value }) => {
+    ctx.font = font(px, 800);
+    const valuePx = Math.max(px * 0.5, Math.min(px, (px * half) / ctx.measureText(cleanText(value)).width));
+    ctx.font = font(valuePx, 800);
+    const shown = ellipsize(ctx, cleanText(value), half);
+    ctx.font = font(px * 0.52, 500);
+    return { label: ellipsize(ctx, label, half), value: shown, valuePx };
+  });
+  return { ...item, px, cells, height: px * 1.66 };
+}
+
+const LAYOUTS = { text: layoutText, row: layoutRow, pair: layoutPair };
+
+// Coloca los elementos centrados en la zona segura; si no caben, reduce todo a la vez.
+export function layout(ctx, items, { align = 'center', boxed = false } = {}) {
+  const pad = boxed ? 64 : 0;
   for (let scale = 1; ; scale *= 0.95) {
-    let y = SAFE.y;
+    let y = 0;
     const placed = items.map((item) => {
-      const box = item.type === 'row' ? layoutRow(ctx, item, scale) : layoutText(ctx, item, scale);
+      const box = LAYOUTS[item.type](ctx, boxed ? { ...item, width: SAFE.w - pad * 2 - 20 } : item, scale);
       box.y = y;
       y += box.height + item.gap * scale;
       return box;
     });
-    const bottom = y - (items.at(-1)?.gap ?? 0) * scale;
-    if (bottom <= SAFE.y + SAFE.h || scale < 0.4) return placed;
+    const height = y - (items.at(-1)?.gap ?? 0) * scale;
+    const room = SAFE.h - pad * 2 - (boxed ? 70 : 0); // el pico del bocadillo también cuenta
+    if (height > room && scale >= 0.35) continue;
+    const top = SAFE.y + pad + Math.max(0, (room - height) / 2);
+    for (const box of placed) box.y += top;
+    return { items: placed, align, box: boxed ? { x: SAFE.x + 5, y: top - pad, w: SAFE.w - 10, h: height + pad * 2 } : null };
   }
 }
 
-const easeOut = (t) => 1 - (1 - Math.min(1, Math.max(0, t))) ** 4;
+const clamp = (t) => Math.min(1, Math.max(0, t));
+const easeOut = (t) => 1 - (1 - clamp(t)) ** 4;
+const settle = (t) => (t <= 0 ? 0 : 1 - Math.exp(-7 * t) * Math.cos(8 * t)); // llega, se pasa un poco y se asienta
+const delayOf = (i) => 0.1 + i * 0.13;
+const baseline = (item, n) => item.y + item.px * (item.leading * (n + 0.5) + 0.34);
+const linesOf = (item, local) => (item.count === undefined ? item.lines : [formatNumber(item.count * easeOut(local / 1.4))]);
+const startX = (width, align) => (align === 'center' ? WIDTH / 2 - width / 2 : SAFE.x);
 
-export function drawItems(ctx, items, time, color, panel) {
-  ctx.textBaseline = 'alphabetic';
+// Letras que el mundo 3D dibuja como globos: posición del centro de cada una en píxeles.
+export function balloonsAt(ctx, { items, align }, time) {
+  const out = [];
   items.forEach((item, i) => {
-    const local = time - 0.12 - i * 0.09;
-    const p = easeOut(local / 0.6);
+    if (!item.balloon) return;
+    ctx.font = font(item.px, 800);
+    linesOf(item, time - delayOf(i)).forEach((line, n) => {
+      const x = startX(ctx.measureText(line).width, align) + (align === 'center' ? 0 : 14);
+      let before = '';
+      for (const char of letters(line)) {
+        const left = ctx.measureText(before).width;
+        before += char;
+        // Se recorre también el espacio para conservar el turno de entrada de cada letra.
+        out.push({ char, x: x + (left + ctx.measureText(before).width) / 2, y: baseline(item, n) - item.px * 0.35, px: item.px, delay: delayOf(i) - 0.1 });
+      }
+    });
+  });
+  return out;
+}
+
+export const dotsAt = ({ items }) => items.map((item, i) => ({ item, i })).filter(({ item }) => item.type === 'row')
+  .map(({ item, i }) => ({ x: SAFE.x + item.px * 0.36, y: item.y + item.px * 0.6, r: item.px * 0.33, delay: delayOf(i) }));
+
+// Cada palabra sube desde detrás de su línea, como si alguien la empujara.
+function drawLine(ctx, line, x, base, px, weight, local) {
+  ctx.font = font(px, weight);
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, base - px * 1.02, WIDTH, px * 1.36);
+  ctx.clip();
+  let before = '';
+  line.split(' ').forEach((word, w) => {
+    const left = x + ctx.measureText(before).width;
+    before += `${word} `;
+    const p = settle((local - w * 0.045) * 1.25);
     if (p <= 0) return;
     ctx.save();
-    ctx.globalAlpha = p;
-    ctx.translate(0, (1 - p) * 70);
-    ctx.fillStyle = color;
-    if (item.type === 'row') {
-      const base = item.y + item.px * 1.12;
-      ctx.fillRect(SAFE.x, item.y, SAFE.w * p, 3);
-      ctx.font = font(item.px, 500);
-      ctx.fillText(item.label, SAFE.x, base);
-      ctx.font = font(item.px, 800);
-      ctx.textAlign = 'right';
-      ctx.fillText(item.value, SAFE.x + SAFE.w, base);
-      if (item.share !== undefined) ctx.fillRect(SAFE.x, item.y + item.px * 1.42, SAFE.w * item.share * easeOut((local - 0.2) / 0.9), 14);
-    } else {
-      ctx.font = font(item.px, item.weight);
-      const lines = item.count === undefined ? item.lines : [formatNumber(item.count * easeOut(local / 1.3))];
-      lines.forEach((line, n) => {
-        const base = item.y + item.px * (item.leading * n + item.leading * 0.5 + 0.34);
-        if (item.badge) {
-          const w = ctx.measureText(line).width + 44;
-          ctx.beginPath();
-          ctx.roundRect(SAFE.x, item.y, w, item.height, 14);
-          ctx.fill();
-          ctx.fillStyle = panel;
-          ctx.fillText(line, SAFE.x + 22, base);
-        } else ctx.fillText(line, SAFE.x, base);
-      });
-    }
+    ctx.translate(left, base + (1 - p) * px * 1.25);
+    ctx.rotate((1 - p) * 0.12);
+    ctx.fillText(word, 0, 0);
     ctx.restore();
+  });
+  ctx.restore();
+}
+
+export function drawItems(ctx, { items, align }, time, color, { wall, flatBalloons = null }) {
+  ctx.textBaseline = 'alphabetic';
+  ctx.textAlign = 'left';
+  items.forEach((item, i) => {
+    const local = time - delayOf(i);
+    if (local <= 0 || (item.balloon && !flatBalloons)) return;
+    ctx.fillStyle = item.balloon ? flatBalloons : color;
+    if (item.type === 'row') {
+      drawLine(ctx, item.label, SAFE.x + item.indent, item.y + item.px * 0.94, item.labelPx, 800, local);
+      ctx.font = font(item.px * 0.62, 500);
+      drawLine(ctx, item.value, SAFE.x + SAFE.w - ctx.measureText(item.value).width, item.y + item.px * 0.94, item.px * 0.62, 500, local - 0.12);
+      return;
+    }
+    if (item.type === 'pair') {
+      item.cells.forEach((cell, n) => {
+        const x = SAFE.x + n * (SAFE.w / 2 + 18);
+        drawLine(ctx, cell.label, x, item.y + item.px * 0.5, item.px * 0.52, 500, local - n * 0.08);
+        drawLine(ctx, cell.value, x, item.y + item.px * 1.36, cell.valuePx, 800, local - 0.06 - n * 0.08);
+      });
+      return;
+    }
+    ctx.font = font(item.px, item.weight);
+    linesOf(item, local).forEach((line, n) => {
+      const base = baseline(item, n);
+      ctx.font = font(item.px, item.weight);
+      const width = ctx.measureText(line).width;
+      if (item.badge) {
+        ctx.beginPath();
+        ctx.roundRect(startX(width + 52, align), item.y, width + 52, item.height, item.height / 2);
+        ctx.fill();
+        ctx.fillStyle = wall;
+        ctx.fillText(line, startX(width + 52, align) + 26, base);
+      } else drawLine(ctx, line, align === 'center' && item.width ? SAFE.x + 74 : startX(width, align), base, item.px, item.weight, local - n * 0.07);
+    });
   });
 }
