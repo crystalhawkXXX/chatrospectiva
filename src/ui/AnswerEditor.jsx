@@ -7,8 +7,7 @@ export default function AnswerEditor({ answer, disabled, onChange }) {
     onChange({ ...answer, topics });
   };
   return (
-    <fieldset className="card" disabled={disabled}>
-      <h2>Revisa y corrige</h2>
+    <fieldset className="plain" disabled={disabled}>
       <p>Quita lo que no quieras que vea todo el mundo. Si dejas un campo vacío, no sale en el vídeo.</p>
       {ANSWER_FIELDS.map(({ key, label, max }) => (
         <label className="stack" key={key}>{label}

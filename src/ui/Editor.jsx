@@ -20,8 +20,7 @@ export default function Editor({ stats, assistant, automaticProfile, topics, edi
   };
 
   return (
-    <fieldset className="card" disabled={disabled}>
-      <h2>Revisa, corrige y oculta</h2>
+    <fieldset className="plain" disabled={disabled}>
       <p>Lo que escribas manda sobre lo calculado. Lo que no esté marcado como «Mostrar» no sale en la vista previa ni en el vídeo.</p>
       <div className="fields">
         {FIELDS.filter((f) => !f.only || f.only.includes(assistant)).map((field) => {
@@ -42,7 +41,10 @@ export default function Editor({ stats, assistant, automaticProfile, topics, edi
                 <input {...shared} type="text" inputMode={type === 'int' ? 'numeric' : 'text'} maxLength={type === 'int' ? 9 : 200} placeholder={base || 'Sin dato'} autoComplete="off" />
               )}
               {toggle(key, label)}
-              <button type="button" className="link" disabled={value === ''} onClick={() => onEdit(key, '')} aria-label={`Restablecer ${label}`}>Restablecer</button>
+              {/* Solo aparece cuando hay algo que restablecer; si no, un hueco invisible mantiene las columnas. */}
+              {value === ''
+                ? <button type="button" className="link spacer" disabled aria-hidden="true">Restablecer</button>
+                : <button type="button" className="link" onClick={() => onEdit(key, '')} aria-label={`Restablecer ${label}`}>Restablecer</button>}
               {error && <p className="field-error" id={`e-${key}`}>{error} No se aplica hasta que lo corrijas.</p>}
             </div>
           );

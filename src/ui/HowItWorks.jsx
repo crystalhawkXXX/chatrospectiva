@@ -4,10 +4,9 @@ import { TOPICS } from '../data/topics.js';
 
 export default function HowItWorks({ timeZone }) {
   return (
-    <section className="card">
-      <details>
-        <summary><h2>Cómo se calcula</h2></summary>
-        <dl>
+    <details className="card">
+      <summary><h2>Cómo se calcula</h2></summary>
+      <dl>
           <dt>Periodo</dt>
           <dd>Del 1 de enero a las 00:00 al 31 de diciembre de 2026 a las 23:59, en la zona {timeZone}. Decide la fecha de cada mensaje, no la de la conversación. Una fecha sin zona horaria se interpreta como UTC.</dd>
           <dt>Mensajes</dt>
@@ -39,8 +38,7 @@ export default function HowItWorks({ timeZone }) {
           </dd>
           <dt>Ediciones</dt>
           <dd>Lo que escribo a mano sustituye a lo calculado si es coherente con el resto. Los datos que faltan no se inventan: se omite su tarjeta.</dd>
-        </dl>
-      </details>
-    </section>
+      </dl>
+    </details>
   );
 }

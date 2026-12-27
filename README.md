@@ -24,7 +24,7 @@ La IA escribe los textos y **la web crea el vídeo en tu móvil**. Solo hace fal
 1. Abre la web, elige tu IA y pulsa «Copiar prompt».
 2. Pégalo en un chat nuevo de tu IA y copia su respuesta.
 3. Pega la respuesta en la web y pulsa «Crear mi vídeo».
-4. Corrige lo que quieras y pulsa «Descargar historia» o «Compartir».
+4. Pulsa «Descargar historia». Si antes quieres cambiar u ocultar algún dato, abre «Revisar, corregir u ocultar datos». En iPhone, pulsa después «Guardar en Fotos o compartir».
 
 <p align="center">
   <img src="docs/movil.png" width="189" alt="La web en un móvil">
@@ -133,7 +133,13 @@ Escríbele a tu IA: «Devuélveme solo el bloque de código con el JSON». Despu
 <details>
 <summary><strong>No puedo crear o descargar el vídeo</strong></summary>
 
-Si has abierto la web desde Instagram o TikTok, usa «Abrir en el navegador». La web está probada en Edge, Brave y Firefox de ordenador (versiones de diciembre de 2026) y en un móvil; **Safari está sin probar**. Firefox solo ofrece WebM, y la web explica cómo convertirlo a MP4.
+Si has abierto la web desde Instagram o TikTok, usa «Abrir en el navegador». La web está probada en Edge, Brave y Firefox de ordenador (versiones de diciembre de 2026) y en un iPhone; **Safari de Mac está sin probar**. Firefox solo ofrece WebM, y la web explica cómo convertirlo a MP4.
+</details>
+
+<details>
+<summary><strong>En iPhone, el vídeo no aparece en Fotos</strong></summary>
+
+El iPhone guarda las descargas en la app Archivos, no en Fotos. Cuando el vídeo esté listo, pulsa «Guardar en Fotos o compartir» y elige «Guardar vídeo». Si ya lo habías descargado, ábrelo en Archivos (carpeta Descargas), pulsa el botón de compartir y elige «Guardar vídeo».
 </details>
 
 <details>

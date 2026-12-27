@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 
 const plural = (n, one, many) => `${n.toLocaleString('es-ES')} ${n === 1 ? one : many}`;
 
-function Report({ report }) {
+export function Report({ report }) {
   const notes = [
     [report.emptyConversations, 'conversación vacía', 'conversaciones vacías'],
     [report.duplicates, 'mensaje repetido', 'mensajes repetidos'],

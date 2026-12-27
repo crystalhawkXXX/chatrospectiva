@@ -7,6 +7,7 @@ import { buildModel } from '../src/data/edits.js';
 import { buildAnswerModel, extractPrompt, parseAnswer, PROMPT } from '../src/data/prompt.js';
 import { LIMITS, readExport } from '../src/data/reader.js';
 import { computeStats, MONTHS, WEEKDAYS } from '../src/data/stats.js';
+import { canShare, savesToPhotos } from '../src/ui/save.js';
 import { topicMask } from '../src/data/topics.js';
 import { CLAUDE_SCENES, contrast, SCENES } from '../src/video/palette.js';
 import { planScenes } from '../src/video/plan.js';
@@ -396,6 +397,22 @@ test('lo oculto no decide el perfil ni asoma en su motivo', () => {
   // La fecha del último mensaje también se puede ocultar.
   assert.ok(shown.dataUntil);
   assert.equal(model(stats, {}, ['dataUntil']).model.dataUntil, null);
+});
+
+test('en iPhone y iPad el MP4 se guarda en Fotos desde el menú de compartir; en el resto se descarga', () => {
+  const mp4 = new File(['x'], 'chatrospectiva-2026.mp4', { type: 'video/mp4' });
+  const webm = new File(['x'], 'chatrospectiva-2026.webm', { type: 'video/webm;codecs=vp9,opus' });
+  const device = (userAgent, maxTouchPoints, shares = true) => ({ userAgent, maxTouchPoints, ...(shares && { canShare: ({ files }) => files.length === 1 }) });
+  const iphone = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Mobile/15E148 Safari/604.1';
+  const mac = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Safari/605.1.15';
+  const android = 'Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36';
+  assert.equal(savesToPhotos(mp4, device(iphone, 5)), true);
+  assert.equal(savesToPhotos(mp4, device(mac, 5)), true, 'un iPad se presenta como un Mac con pantalla táctil');
+  assert.equal(savesToPhotos(mp4, device(mac, 0)), false, 'un Mac de verdad descarga');
+  assert.equal(savesToPhotos(mp4, device(android, 5)), false);
+  assert.equal(savesToPhotos(webm, device(iphone, 5)), false, 'Fotos no admite WebM');
+  assert.equal(savesToPhotos(mp4, device(iphone, 5, false)), false, 'sin menú de compartir solo queda descargar');
+  assert.deepEqual([canShare(mp4, device(android, 5)), canShare(mp4, device(android, 5, false))], [true, false]);
 });
 
 // Exportación ficticia de ChatGPT con las rarezas conocidas del formato.

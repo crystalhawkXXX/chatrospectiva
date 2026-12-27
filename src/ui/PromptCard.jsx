@@ -40,7 +40,7 @@ export default function PromptCard({ assistant, disabled, error, onAssistant, on
 
   const answerForm = (
     <>
-      <textarea value={answer} disabled={disabled} onChange={(e) => setAnswer(e.target.value)} rows={5} placeholder="Pega aquí la respuesta" aria-label={`Respuesta de ${assistant}`} />
+      <textarea value={answer} disabled={disabled} onChange={(e) => setAnswer(e.target.value)} rows={3} placeholder="Pega aquí la respuesta" aria-label={`Respuesta de ${assistant}`} />
       {error && <div className="error" role="alert"><strong>{error.message}</strong><p>{error.hint}</p></div>}
       <button type="button" className="primary wide" disabled={disabled} onClick={() => onAnswer(answer)}>Crear mi vídeo</button>
       <button type="button" className="link" disabled={disabled} onClick={onManual}>Prefiero rellenarlo a mano</button>
