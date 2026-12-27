@@ -109,7 +109,10 @@ export default function App() {
       if (data.type === 'progress') return setLoading(data.progress);
       stopWorker();
       if (data.type === 'done') start('file', data.dataset, PRIVATE);
-      else setLoadError({ message: data.message, hint: data.hint });
+      else {
+        if (data.links) setAssistant('Claude'); // solo Claude envía un índice con enlaces
+        setLoadError({ message: data.message, hint: data.hint, links: data.links });
+      }
     };
     w.onerror = () => {
       stopWorker();

@@ -17,6 +17,20 @@ const TO = Date.UTC(2027, 0, 2);
 const baseName = (path) => path.split('/').pop();
 const WRONG_FILE = 'Carga el ZIP que descargaste de ChatGPT o Claude, o los archivos «conversations» que lleva dentro.';
 
+// Claude no envía las conversaciones, sino un índice con un enlace por cada parte. Solo se aceptan enlaces de descarga de claude.ai.
+function conversationLinks(parts) {
+  return (Array.isArray(parts) ? parts : []).flatMap((part) => {
+    if (part?.category !== 'conversations') return [];
+    try {
+      const url = new URL(part.export_url);
+      const safe = url.protocol === 'https:' && url.host === 'claude.ai' && url.pathname.startsWith('/export/') && !url.username;
+      return safe ? [{ name: String(part.filename ?? 'conversations.zip').slice(0, 80), url: url.href }] : [];
+    } catch {
+      return [];
+    }
+  });
+}
+
 async function* streamFile(file) {
   const reader = file.stream().getReader();
   for (;;) {
@@ -89,7 +103,7 @@ function createCollector() {
     }
     return true;
   }
-  return { data, add };
+  return { data, add, links: null };
 }
 
 // Devuelve el número de conversaciones reconocidas en un JSON.
@@ -100,8 +114,10 @@ async function readJson(chunks, collector) {
       if (collector.add(item)) recognized++;
       continue;
     }
-    if (pick(root, FIELD_MAP.manifestKeys) !== undefined) {
-      throw new AppError('Este archivo es solo un índice con enlaces (manifest.json), no tus conversaciones.', 'Ábrelo con un editor de texto y, con la sesión de Claude iniciada, abre sus enlaces de uno en uno. Después carga aquí los ZIP de conversaciones.');
+    const parts = pick(root, FIELD_MAP.manifestKeys);
+    if (parts !== undefined) {
+      collector.links = conversationLinks(parts);
+      continue;
     }
     const list = pick(root, FIELD_MAP.conversationListKeys);
     for (const one of Array.isArray(list) ? list : [root]) if (collector.add(one)) recognized++;
@@ -161,8 +177,13 @@ export async function readExport(files, onProgress = () => {}) {
       const { entries, chosen } = await findConversations(file);
       if (!chosen.length) {
         const names = entries.slice(0, 6).map((e) => baseName(e.name)).join(', ') || 'ningún archivo';
-        const manifest = entries.some((e) => /^manifest\.json$/i.test(baseName(e.name)));
-        throw new AppError(`«${file.name}» no contiene conversations.json. Contiene: ${names}.`, manifest ? 'Es un índice: abre los enlaces de manifest.json y carga los ZIP de conversaciones.' : 'La exportación puede venir en varios ZIP. Busca el de conversaciones y carga solo ese (o todos los de conversaciones a la vez).');
+        const manifest = entries.find((e) => /^manifest.*\.json$/i.test(baseName(e.name)));
+        if (manifest) {
+          await readJson(readZipEntry(file, manifest), collector);
+          before += file.size;
+          continue;
+        }
+        throw new AppError(`«${file.name}» no contiene conversations.json. Contiene: ${names}.`, 'La exportación puede venir en varios ZIP. Busca el de conversaciones y carga solo ese (o todos los de conversaciones a la vez).');
       }
       const packed = chosen.reduce((n, { entry }) => n + entry.packed, 0) || 1;
       let done = 0;
@@ -183,6 +204,10 @@ export async function readExport(files, onProgress = () => {}) {
 
   const { data } = collector;
   data.report.missingParts = countMissing(data.report.files);
+  if (data.report.conversations === 0 && collector.links) {
+    if (!collector.links.length) throw new AppError('Este índice no trae ningún enlace a tus conversaciones.', 'Vuelve a pedir la exportación en Claude y carga el archivo nuevo.');
+    throw new AppError('Vas bien: falta descargar tus conversaciones.', 'Claude te ha dado un índice. Con tu sesión iniciada en este navegador, descarga el ZIP y elígelo aquí después. El enlace caduca a las 24 horas y puede servir una sola vez.', collector.links);
+  }
   if (data.report.conversations === 0 && data.report.unrecognized > 0) {
     throw new AppError('El JSON se lee bien, pero no reconozco conversaciones dentro: puede ser otro archivo o un formato nuevo.', `${WRONG_FILE} Si ya es ese, los nombres de los campos se ajustan en src/data/fieldMap.js.`);
   }

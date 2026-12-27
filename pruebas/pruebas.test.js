@@ -99,7 +99,7 @@ test('los archivos incorrectos dan un mensaje claro con una salida', async () =>
     ['', 'c.json', /vacío/],
     ['   ', 'c.json', /vacío/],
     ['[{"email_address":"x"}]', 'users.json', /no reconozco conversaciones/],
-    ['{"data_files":[]}', 'manifest.json', /solo un índice/],
+    ['{"data_files":[]}', 'manifest.json', /ningún enlace a tus conversaciones/],
     [good.subarray(0, 300), 'a.zip', /dañado/],
     [damaged, 'a.zip', /dañado|mal formado/],
     ['no soy un zip', 'a.zip', /no es un ZIP válido/],
@@ -113,6 +113,25 @@ test('los archivos incorrectos dan un mensaje claro con una salida', async () =>
       return true;
     });
   }
+});
+
+test('el índice de Claude ofrece solo los enlaces de conversaciones de claude.ai', async () => {
+  const part = (category, export_url) => ({ category, export_url, filename: `${category}-000.zip` });
+  const good = 'https://claude.ai/export/ejemplo/download/abc';
+  const index = JSON.stringify({ data_files: [
+    part('projects', 'https://claude.ai/export/ejemplo/download/otro'), part('conversations', good),
+    part('conversations', 'https://claude.ai.malo.example/export/x'), part('conversations', 'javascript:alert(1)'),
+    part('conversations', 'http://claude.ai/export/x'), part('conversations', 'https://claude.ai/logout'), null,
+  ] });
+  for (const [data, name] of [[index, 'manifest-1.json'], [zip([['manifest.json', index]]), 'a.zip']]) {
+    await assert.rejects(load(data, name), (e) => {
+      assert.deepEqual(e.links, [{ name: 'conversations-000.zip', url: good }]);
+      return true;
+    });
+  }
+  // Si se eligen a la vez el índice y las conversaciones, se leen las conversaciones.
+  const data = await readExport([file(index, 'manifest.json'), file(fixture)]);
+  assert.ok(data.report.conversations > 0);
 });
 
 test('sin mensajes de 2026 no hay cifras ni escenas', async () => {

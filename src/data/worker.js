@@ -10,6 +10,7 @@ self.onmessage = async ({ data }) => {
     self.postMessage({
       type: 'error',
       message: known ? error.message : 'No se ha podido procesar el archivo.',
+      links: known ? error.links : null,
       hint: known ? error.hint : 'Cierra otras pestañas para liberar memoria y prueba otra vez. Si sigue fallando, usa la edición manual.',
     });
   }

@@ -37,9 +37,9 @@ const STEPS = {
   ],
   Claude: [
     'Pulsa el botón de arriba y elige «Exportar datos». Si no te lleva allí, entra en claude.ai > Ajustes > Privacidad. La app del móvil no deja exportar: usa el navegador, mejor en un ordenador.',
-    'Espera el correo con el enlace.',
-    'Descarga el archivo. El enlace caduca a las 24 horas.',
-    'Vuelve aquí y elige el ZIP de conversaciones.',
+    'Espera el correo y abre su enlace. Se descarga un archivo pequeño que empieza por «manifest».',
+    'Elige aquí ese archivo y pulsa el botón que aparece para descargar tus conversaciones.',
+    'Elige aquí el ZIP de conversaciones que has descargado.',
   ],
 };
 
@@ -78,7 +78,17 @@ export default function Loader({ service, onService, source, dataset, stats, loa
           <button type="button" onClick={onCancel}>Cancelar</button>
         </div>
       )}
-      {error && <div className="error" role="alert"><strong>{error.message}</strong><p>{error.hint}</p></div>}
+      {error?.links && (
+        <div className="note" role="status">
+          <strong>{error.message}</strong>
+          <p>{error.hint}</p>
+          {error.links.map(({ name, url }, i) => (
+            <a key={url} className="button primary wide export-link" href={url} title={name} target="_blank" rel="noopener noreferrer">{error.links.length === 1 ? 'Descargar mis conversaciones' : `Descargar parte ${i + 1} de ${error.links.length}`}</a>
+          ))}
+          {error.links.length > 1 && <p>Descarga todas las partes y elígelas aquí a la vez.</p>}
+        </div>
+      )}
+      {error && !error.links && <div className="error" role="alert"><strong>{error.message}</strong><p>{error.hint}</p></div>}
       {source === 'file' && dataset && <Report report={dataset.report} />}
       {source === 'file' && !stats && !error && (
         <div className="error" role="alert"><strong>No hay mensajes de 2026 en estos archivos.</strong><p>No se genera ninguna cifra. Carga otra parte de la exportación, prueba la demo o escribe las cifras a mano.</p></div>
