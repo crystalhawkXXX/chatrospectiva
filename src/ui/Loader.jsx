@@ -22,15 +22,21 @@ function Report({ report }) {
   );
 }
 
+// Pantalla exacta donde se pide la exportación. Si no hay sesión, primero piden entrar y luego llevan a ella.
+const EXPORT_PAGES = {
+  ChatGPT: 'https://chatgpt.com/settings/data-controls',
+  Claude: 'https://claude.ai/settings/data-privacy-controls',
+};
+
 const STEPS = {
   ChatGPT: [
-    'En la app o la web de ChatGPT, entra en Ajustes > Controles de datos > Exportar datos y confirma.',
+    'Pulsa el botón de arriba, elige «Exportar datos» y confirma. Si no te lleva allí, entra en ChatGPT > Ajustes > Controles de datos.',
     'Espera el correo o el SMS. Puede tardar hasta 7 días.',
     'Abre el enlace y descarga el ZIP. Caduca a las 24 horas.',
     'Vuelve aquí y elige ese ZIP, sin descomprimir.',
   ],
   Claude: [
-    'En claude.ai o en el programa de ordenador, entra en Ajustes > Privacidad > Exportar datos. Desde la app del móvil no se puede.',
+    'Pulsa el botón de arriba y elige «Exportar datos». Si no te lleva allí, entra en claude.ai > Ajustes > Privacidad. La app del móvil no deja exportar: usa el navegador, mejor en un ordenador.',
     'Espera el correo con el enlace.',
     'Descarga el archivo. El enlace caduca a las 24 horas.',
     'Vuelve aquí y elige el ZIP de conversaciones.',
@@ -54,6 +60,7 @@ export default function Loader({ service, onService, source, dataset, stats, loa
           <label key={name}><input type="radio" name="service" checked={service === name} onChange={() => onService(name)} /><span>{name}</span></label>
         ))}
       </fieldset>
+      <a className="button primary wide export-link" href={EXPORT_PAGES[service]} target="_blank" rel="noopener noreferrer">Pedir mis datos en {service}</a>
       <ol>{STEPS[service].map((step) => <li key={step}>{step}</li>)}</ol>
       <p>Funciona con la cuenta gratis. El archivo se lee en este dispositivo y no se envía a ningún sitio.</p>
       <div className={over ? 'drop over' : 'drop'} onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={drop}>

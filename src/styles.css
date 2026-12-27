@@ -32,8 +32,9 @@ button, .button { min-height: 42px; padding: 8px 16px; border: 1.5px solid var(-
 button:hover:not(:disabled), .button:hover { background: var(--lime); }
 button:disabled { opacity: 0.45; cursor: default; }
 .primary { background: var(--violet); border-color: var(--violet); color: #fff; }
-.primary:hover:not(:disabled) { background: #1f12b4; }
+.primary:hover:not(:disabled), .button.primary:hover { background: #1f12b4; }
 .wide { width: 100%; min-height: 52px; font-size: 1.1rem; }
+.export-link { display: grid; margin-bottom: 14px; place-items: center; text-align: center; }
 .link { border: 0; padding: 4px; min-height: 0; font-weight: 500; text-decoration: underline; }
 :focus-visible { outline: 3px solid #ff5a2e; outline-offset: 2px; }
 select, input:not([type='checkbox'], [type='radio']), textarea { width: 100%; min-height: 42px; padding: 8px 10px; border: 1px solid #7d71a8; border-radius: 8px; background: #fff; }

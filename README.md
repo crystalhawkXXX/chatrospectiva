@@ -44,6 +44,7 @@ ChatGPT y Claude te dejan descargar tus conversaciones, también con la cuenta g
 
 | | ChatGPT | Claude |
 |---|---|---|
+| **Ir directo** | [Pedir mis datos en ChatGPT](https://chatgpt.com/settings/data-controls) | [Pedir mis datos en Claude](https://claude.ai/settings/data-privacy-controls) |
 | **Dónde se pide** | App o web: Ajustes > Controles de datos > Exportar datos | Web o programa de ordenador: Ajustes > Privacidad > Exportar datos |
 | **Cuánto tarda** | Hasta 7 días. Avisa por correo o SMS | Llega por correo, sin plazo indicado |
 | **El enlace caduca** | A las 24 horas | A las 24 horas |
