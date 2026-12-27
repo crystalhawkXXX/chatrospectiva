@@ -62,6 +62,7 @@ export const EMPTY_MODEL = {
   word: null, highlight: null, goal: null,
   talkMinutes: null, talkDetail: null, claudeWords: null, thinkMinutes: null, searches: null, pages: null, rightCount: null, dashes: null, thanks: null,
   webAnswers: null, images: null, voice: null, emojis: null, emojiTop: null,
+  credit: false, // la dirección de la web al final del vídeo; la activa la casilla de la página
 };
 
 // Al copiar, a veces cambian las comillas rectas por tipográficas o quedan comas de más.

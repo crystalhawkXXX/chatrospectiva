@@ -29,6 +29,7 @@ function sharePreview(html) {
 }
 
 export default defineConfig({
+  define: { __SITE__: JSON.stringify(site) }, // la lee src/site.js
   base: './',
   plugins: [
     react(),

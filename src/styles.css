@@ -90,6 +90,7 @@ textarea::placeholder { color: #52467a; opacity: 1; }
 .field { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.2fr) auto auto; gap: 4px 12px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
 .field-error { grid-column: 1 / -1; color: #9c140b; margin: 4px 0; }
 .show { white-space: nowrap; }
+.show.wrap { display: block; white-space: normal; margin-bottom: 12px; }
 .field > output { padding: 8px 10px; color: var(--soft); }
 .field > .spacer { visibility: hidden; }
 .topics { border-top: 1px solid var(--line); padding: 14px 0; display: grid; gap: 10px; justify-items: start; }
@@ -100,6 +101,8 @@ textarea::placeholder { color: #52467a; opacity: 1; }
 .result video { display: block; width: 180px; border-radius: 12px; margin-top: 14px; background: #000; }
 .result .note { margin: 12px 0 0; }
 .result .hint { margin: 8px 0 0; }
+.result [role=status]:empty { margin: 0; }
+.result .link { display: block; padding-left: 0; }
 details { margin: 12px 0; }
 dt { font-weight: 700; margin-top: 12px; }
 dd { margin: 0; }

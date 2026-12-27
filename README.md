@@ -58,6 +58,8 @@ Si la exportación trae los datos, el vídeo también muestra:
 
 Puedes corregir u ocultar cada dato antes de crear el vídeo.
 
+La última escena termina con la dirección de la web («Haz el tuyo: …»), para que quien vea tu historia pueda hacerse el suyo. Se quita desmarcando «Mostrar la dirección de esta web al final del vídeo».
+
 | | ChatGPT | Claude |
 |---|---|---|
 | **Ir directo** | [Pedir mis datos en ChatGPT](https://chatgpt.com/settings/data-controls) | [Pedir mis datos en Claude](https://claude.ai/settings/data-privacy-controls) |

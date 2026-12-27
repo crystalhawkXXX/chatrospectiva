@@ -1,4 +1,5 @@
 // Texto de cada escena. Solo usa el modelo ya filtrado: lo oculto no llega hasta aquí.
+import { SITE_LABEL } from '../site.js';
 import { compareTime, compareWords } from './props.js';
 import { cleanText, formatNumber } from './text.js';
 
@@ -131,7 +132,9 @@ const SCENES = {
       else pairs.push({ type: 'pair', cells: [cell], size: 76, gap: 26 });
     }
     const origin = m.isDemo ? 'Datos ficticios de demostración.' : m.fromPrompt ? `Según lo que recuerda ${m.assistant}.` : m.dataUntil ? `Datos hasta el ${m.dataUntil}.` : '';
-    return [lead(`Mi 2026 con ${m.assistant}`, { size: 96, maxLines: 1, gap: 40 }), ...pairs, small(`${origin} Resumen no oficial.`.trim())];
+    // La última línea dice dónde hacerse uno: es lo que ve quien mira la historia de otra persona.
+    const credit = m.credit ? [text(`Haz el tuyo: ${SITE_LABEL}`, 38, { min: 28, maxLines: 1, leading: 1.25, gap: 8 })] : [];
+    return [lead(`Mi 2026 con ${m.assistant}`, { size: 96, maxLines: 1, gap: 40 }), ...pairs, small(`${origin} Resumen no oficial.`.trim()), ...credit];
   },
 };
 

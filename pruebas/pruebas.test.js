@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { crc32, deflateRawSync } from 'node:zlib';
 import { createDemoDataset } from '../src/data/demo.js';
 import { buildModel } from '../src/data/edits.js';
-import { buildAnswerModel, extractPrompt, parseAnswer, PROMPT } from '../src/data/prompt.js';
+import { buildAnswerModel, emptyAnswer, extractPrompt, parseAnswer, PROMPT } from '../src/data/prompt.js';
 import { LIMITS, readExport } from '../src/data/reader.js';
 import { computeStats, MONTHS, WEEKDAYS } from '../src/data/stats.js';
 import { canShare, savesToPhotos } from '../src/ui/save.js';
@@ -12,6 +12,8 @@ import { topicMask } from '../src/data/topics.js';
 import { CLAUDE_SCENES, contrast, SCENES } from '../src/video/palette.js';
 import { planScenes } from '../src/video/plan.js';
 import { compareTime, compareWords, PROPS } from '../src/video/props.js';
+import { sceneItems } from '../src/video/scenes.js';
+import { SITE, SITE_LABEL } from '../src/site.js';
 
 const read = (name) => readFileSync(new URL(name, import.meta.url));
 const fixture = read('./conversations-prueba.json');
@@ -490,4 +492,16 @@ test('ChatGPT: pensando, imágenes, voz, internet y emojis', async () => {
 test('ChatGPT: avisa si falta una parte y no mezcla dos IA', async () => {
   assert.equal((await load(JSON.stringify([chatA]), 'conversations-002.json')).report.missingParts, 2);
   await assert.rejects(readExport([file(JSON.stringify([chatA])), file(fixture)]), /ChatGPT y de Claude/);
+});
+
+test('la última escena dice dónde hacerse uno solo si la casilla está marcada', () => {
+  const { model: m } = buildModel({ stats: computeStats(createDemoDataset('ChatGPT'), 'Europe/Madrid'), edits: {}, hidden: new Set(), isDemo: false, assistant: 'ChatGPT' });
+  const lines = (model) => sceneItems('summary', model).filter((item) => item.type === 'text').map((item) => item.text);
+  assert.equal(m.credit, false); // el modelo no la trae: la pone la casilla de la página
+  assert.ok(lines(m).every((line) => !line.includes(SITE_LABEL)));
+  assert.equal(lines({ ...m, credit: true }).at(-1), `Haz el tuyo: ${SITE_LABEL}`);
+  assert.equal(buildAnswerModel({ ...emptyAnswer(), word: 'Curiosidad' }, 'Gemini').credit, false);
+  // En el vídeo no se puede pulsar: se escribe corta, sin protocolo ni barra final.
+  assert.match(SITE, /^https:\/\/[^/]+\/.+\/$/);
+  assert.equal(`https://${SITE_LABEL}/`, SITE);
 });

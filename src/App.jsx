@@ -45,6 +45,7 @@ export default function App() {
   const [fontsReady, setFontsReady] = useState(false);
   const [creating, setCreating] = useState(false); // con un resumen hecho, «Crea tu resumen» se pliega
   const [reviewing, setReviewing] = useState(false); // «Revisar, corregir u ocultar» abierto
+  const [credit, setCredit] = useState(true); // la dirección de la web al final del vídeo
   const canvas = useRef(null);
   const player = useRef(null);
   const worker = useRef(null);
@@ -53,7 +54,7 @@ export default function App() {
   const service = assistant === 'Claude' ? 'Claude' : 'ChatGPT'; // solo estas dos tienen exportación compatible
   const stats = useMemo(() => (dataset ? computeStats(dataset, timeZone) : null), [dataset, timeZone]);
   const { model: statsModel, errors, topics, automaticProfile } = useMemo(() => buildModel({ stats, edits, hidden, isDemo: source === 'demo', assistant: dataset?.assistant ?? service }), [stats, edits, hidden, source, dataset, service]);
-  const model = useMemo(() => (source === 'prompt' ? buildAnswerModel(answer, assistant) : statsModel), [source, answer, assistant, statsModel]);
+  const model = useMemo(() => ({ ...(source === 'prompt' ? buildAnswerModel(answer, assistant) : statsModel), credit }), [source, answer, assistant, statsModel, credit]);
   const plan = useMemo(() => planScenes(model), [model]);
 
   useEffect(() => {
@@ -235,6 +236,7 @@ export default function App() {
                   <select value={timeZone} disabled={busy} onChange={(e) => setTimeZone(e.target.value)}>{ZONES.map((z) => <option key={z}>{z}</option>)}</select>
                 </label>
               )}
+              <label className="show wrap"><input type="checkbox" checked={credit} disabled={busy} onChange={(e) => setCredit(e.target.checked)} /> Mostrar la dirección de esta web al final del vídeo</label>
               {source === 'prompt' ? <AnswerEditor answer={answer} disabled={busy} onChange={setAnswer} /> : <Editor stats={stats} automaticProfile={automaticProfile} topics={topics} edits={edits} assistant={statsModel.assistant} errors={errors} hidden={hidden} disabled={busy} onEdit={(key, value) => setEdits((old) => ({ ...old, [key]: value }))} onToggle={toggle} onReset={() => setEdits({})} />}
             </details>
           )}

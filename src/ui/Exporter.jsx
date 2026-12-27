@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { SITE } from '../site.js';
 import { canShare, savesToPhotos } from './save.js';
 
 const Conversion = () => (
@@ -25,6 +26,15 @@ export default function Exporter({ formats, formatId, onFormat, job, result, err
     }
   };
   const toPhotos = result && savesToPhotos(result.file);
+  const [link, setLink] = useState(null); // null | ok | manual
+  const copyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(SITE);
+      setLink('ok');
+    } catch {
+      setLink('manual'); // sin permiso para el portapapeles: se enseña para copiarla a mano
+    }
+  };
   return (
     <section className="card" aria-label="Descargar historia">
       {formats === null && <p>Comprobando qué formatos admite tu navegador…</p>}
@@ -60,6 +70,9 @@ export default function Exporter({ formats, formatId, onFormat, job, result, err
           {toPhotos && <p className="hint">Se abre el menú de compartir: elige «Guardar vídeo» para tenerlo en Fotos, o Instagram para subirlo ya.</p>}
           <a className="button" href={result.url} download={result.name}>{toPhotos ? 'Descargar en Archivos' : 'Descargar otra vez'}</a>
           {failed === result.url && <p className="note" role="alert">No se ha podido abrir el menú de compartir. Usa el botón de descargar.</p>}
+          <p className="hint">En Instagram, añade el sticker «Enlace» con la dirección de esta web y tus amigos podrán hacer el suyo.</p>
+          <button type="button" className="link" onClick={copyLink}>Copiar la dirección de la web</button>
+          <p className="hint" role="status">{link === 'ok' ? 'Dirección copiada.' : link === 'manual' ? `No se ha podido copiar sola. Es esta: ${SITE}` : ''}</p>
           <video src={result.url} controls playsInline />
         </div>
       )}
