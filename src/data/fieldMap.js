@@ -1,5 +1,5 @@
-// ÚNICO sitio que hay que tocar si Anthropic cambia el formato de la exportación.
-// Anthropic no documenta esta estructura: sale de análisis publicados por terceros (ver apartado 0).
+// ÚNICO sitio que hay que tocar si OpenAI o Anthropic cambian el formato de la exportación.
+// Ninguna documenta esta estructura: sale de análisis publicados por terceros.
 // En cada lista se usa el primer nombre que exista en el objeto.
 export const FIELD_MAP = {
   conversationFile: /^conversations[^/]*\.json$/i, // conversations.json, conversations-000.json…
@@ -24,6 +24,17 @@ export const FIELD_MAP = {
   toolResultTypes: ['tool_result'], // resultados automáticos: no los escribe la persona
 };
 
+// ChatGPT guarda cada conversación como un árbol de nodos en `mapping`.
+export const CHATGPT_MAP = {
+  conversationFile: /^conversations(-\d+)?\.json$/i,
+  nestedZip: /conversations[^/]*\.zip$/i, // algunas exportaciones traen un ZIP dentro de otro
+  nodes: 'mapping',
+  id: ['conversation_id', 'id'],
+  senders: { user: 0, assistant: 1 }, // system y tool son internos
+  visibleTypes: ['text', 'multimodal_text'], // el resto es código, razonamiento o contexto
+  visibleChannel: 'final', // si el mensaje trae canal, los demás son pasos intermedios
+};
+
 export function pick(object, names) {
   for (const name of names) {
     if (object[name] !== undefined && object[name] !== null) return object[name];
@@ -34,19 +45,54 @@ export function pick(object, names) {
 // Devuelve la conversación con nombres propios de la app, o null si no lo parece.
 export function mapConversation(raw) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const nodes = raw[CHATGPT_MAP.nodes];
+  if (nodes && typeof nodes === 'object') {
+    const id = pick(raw, CHATGPT_MAP.id);
+    return {
+      assistant: 'ChatGPT',
+      id: id === undefined ? null : String(id),
+      title: typeof raw.title === 'string' ? raw.title.trim() : '',
+      // Se cuentan todas las ramas: editar un mensaje o pedir otra respuesta crea una versión nueva, igual que en Claude.
+      messages: Object.values(nodes).map((node) => node?.message).filter(Boolean),
+    };
+  }
   const messages = pick(raw, FIELD_MAP.conversation.messages);
   if (!Array.isArray(messages)) return null;
   const id = pick(raw, FIELD_MAP.conversation.id);
   const title = pick(raw, FIELD_MAP.conversation.title);
   return {
+    assistant: 'Claude',
     id: id === undefined ? null : String(id),
     title: typeof title === 'string' ? title.trim() : '',
     messages,
   };
 }
 
-export function mapMessage(raw) {
+function mapChatGptMessage(raw) {
+  if (typeof raw !== 'object') return null;
+  const role = raw.author?.role;
+  const type = raw.content?.content_type;
+  const parts = Array.isArray(raw.content?.parts) ? raw.content.parts : [];
+  // Las partes pueden ser texto, transcripciones de voz (con `text`) o imágenes y audio (sin él).
+  const text = parts.map((p) => (typeof p === 'string' ? p : typeof p?.text === 'string' ? p.text : '')).filter(Boolean).join('\n');
+  const hasMedia = parts.some((p) => p && typeof p === 'object') || Boolean(raw.metadata?.attachments?.length);
+  return {
+    id: typeof raw.id === 'string' ? raw.id : null,
+    who: CHATGPT_MAP.senders[role] ?? -1,
+    time: parseDate(raw.create_time),
+    text,
+    empty: !text.trim() && !hasMedia,
+    automatic: ['system', 'tool'].includes(role)
+      || raw.metadata?.is_visually_hidden_from_conversation === true
+      || (type !== undefined && !CHATGPT_MAP.visibleTypes.includes(type))
+      || (role === 'assistant' && typeof raw.recipient === 'string' && raw.recipient !== 'all')
+      || (role === 'assistant' && typeof raw.channel === 'string' && raw.channel !== CHATGPT_MAP.visibleChannel),
+  };
+}
+
+export function mapMessage(raw, assistant = 'Claude') {
   if (!raw || typeof raw !== 'object') return null;
+  if (assistant === 'ChatGPT') return mapChatGptMessage(raw);
   const map = FIELD_MAP.message;
   const sender = String(pick(raw, map.sender) ?? '').toLowerCase();
   const id = pick(raw, map.id);
@@ -66,13 +112,14 @@ export function mapMessage(raw) {
   const onlyToolResults =
     list.length > 0 && !hasExtras && list.every((b) => FIELD_MAP.toolResultTypes.includes(b.type));
 
+  const who = FIELD_MAP.mySenders.includes(sender) ? 0 : FIELD_MAP.claudeSenders.includes(sender) ? 1 : -1;
   return {
     id: id === undefined ? null : String(id),
-    who: FIELD_MAP.mySenders.includes(sender) ? 0 : FIELD_MAP.claudeSenders.includes(sender) ? 1 : -1,
+    who,
     time: parseDate(pick(raw, map.date)),
     text,
     empty: !text.trim() && !list.length && !hasExtras,
-    onlyToolResults,
+    automatic: who === 0 && onlyToolResults,
   };
 }
 

@@ -1,12 +1,13 @@
 // Convierte los archivos de la exportación en un «dataset» compacto, sin guardar el texto de los mensajes.
 import { AppError } from './errors.js';
-import { FIELD_MAP, mapConversation, mapMessage, pick } from './fieldMap.js';
+import { CHATGPT_MAP, FIELD_MAP, mapConversation, mapMessage, pick } from './fieldMap.js';
 import { streamJson } from './jsonStream.js';
 import { topicMask } from './topics.js';
 import { isZip, listZip, readZipEntry } from './zip.js';
 
 const GB = 1024 ** 3;
-export const MAX_FILE_BYTES = 2 * GB; // por archivo cargado
+export const MAX_FILE_BYTES = 4 * GB; // por archivo cargado: las imágenes adjuntas ocupan, pero no se leen
+const MAX_NESTED_BYTES = GB; // ZIP comprimido dentro de otro: hay que extraerlo entero
 export const MAX_JSON_BYTES = 4 * GB; // JSON ya descomprimido (también frena las «bombas ZIP»)
 
 // Margen de ±1 día: la zona horaria se aplica después y puede cambiar.
@@ -14,7 +15,7 @@ const FROM = Date.UTC(2025, 11, 31);
 const TO = Date.UTC(2027, 0, 2);
 
 const baseName = (path) => path.split('/').pop();
-const WRONG_FILE = 'Carga el ZIP que descargaste desde el correo de Anthropic o el archivo conversations.json que lleva dentro.';
+const WRONG_FILE = 'Carga el ZIP que descargaste de ChatGPT o Claude, o los archivos «conversations» que lleva dentro.';
 
 async function* streamFile(file) {
   const reader = file.stream().getReader();
@@ -32,14 +33,15 @@ async function* streamFile(file) {
 
 function createDataset() {
   return {
+    assistant: null, // ChatGPT o Claude, según el formato
     times: [],
-    who: [], // 0 = yo, 1 = Claude
+    who: [], // 0 = yo, 1 = la IA
     conv: [],
     topics: [],
     titles: [],
     report: {
       files: [], conversations: 0, emptyConversations: 0, messages: 0, duplicates: 0, invalidDates: 0,
-      emptyMessages: 0, automatic: 0, unknownSender: 0, withoutId: 0, unrecognized: 0,
+      emptyMessages: 0, automatic: 0, unknownSender: 0, withoutId: 0, unrecognized: 0, missingParts: 0,
     },
   };
 }
@@ -56,6 +58,10 @@ function createCollector() {
       report.unrecognized++;
       return false;
     }
+    data.assistant ??= conversation.assistant;
+    if (data.assistant !== conversation.assistant) {
+      throw new AppError('Has elegido a la vez archivos de ChatGPT y de Claude.', 'Carga solo los de una de las dos: cada vídeo resume una IA.');
+    }
     // La misma conversación puede venir en dos ZIP: se une por identificador.
     let index = conversation.id === null ? undefined : conversations.get(conversation.id);
     if (index === undefined) {
@@ -66,14 +72,14 @@ function createCollector() {
     } else if (!data.titles[index]) data.titles[index] = conversation.title;
 
     for (const rawMessage of conversation.messages) {
-      const message = mapMessage(rawMessage);
+      const message = mapMessage(rawMessage, conversation.assistant);
       report.messages++;
+      if (message?.automatic) { report.automatic++; continue; }
       if (!message || message.who === -1) { report.unknownSender++; continue; }
       if (message.id !== null && messageIds.has(message.id)) { report.duplicates++; continue; }
       if (message.id !== null) messageIds.add(message.id);
       else report.withoutId++;
       if (message.empty) { report.emptyMessages++; continue; }
-      if (message.who === 0 && message.onlyToolResults) { report.automatic++; continue; }
       if (!Number.isFinite(message.time)) { report.invalidDates++; continue; }
       if (message.time < FROM || message.time >= TO) continue;
       data.times.push(message.time);
@@ -103,6 +109,29 @@ async function readJson(chunks, collector) {
   return recognized;
 }
 
+// Las exportaciones grandes de ChatGPT vienen en partes numeradas: avisa si falta alguna.
+function countMissing(files) {
+  const numbers = new Set(files.map(({ name }) => /conversations-(\d+)\.json$/i.exec(name)?.[1]).filter(Boolean).map(Number));
+  return numbers.size ? Math.max(...numbers) + (numbers.has(0) || !numbers.has(1) ? 1 : 0) - numbers.size : 0;
+}
+
+// Busca las conversaciones de un ZIP, también si están en otro ZIP interior.
+async function findConversations(file) {
+  const entries = await listZip(file);
+  const isChat = (e) => FIELD_MAP.conversationFile.test(baseName(e.name)) || CHATGPT_MAP.conversationFile.test(baseName(e.name));
+  const chosen = entries.filter(isChat).map((entry) => ({ zip: file, entry, path: entry.name }));
+  if (!chosen.length) {
+    for (const inner of entries.filter((e) => CHATGPT_MAP.nestedZip.test(baseName(e.name)))) {
+      if (inner.size > MAX_NESTED_BYTES) throw new AppError(`«${inner.name}» es demasiado grande para abrirlo dentro de otro ZIP.`, 'Descomprime el ZIP en un ordenador y carga los ZIP de conversaciones que contiene.');
+      const parts = [];
+      for await (const chunk of readZipEntry(file, inner)) parts.push(chunk);
+      const zip = new File(parts, baseName(inner.name));
+      chosen.push(...(await listZip(zip)).filter(isChat).map((entry) => ({ zip, entry, path: `${inner.name} › ${entry.name}` })));
+    }
+  }
+  return { entries, chosen };
+}
+
 export async function readExport(files, onProgress = () => {}) {
   if (!files.length) throw new AppError('No has elegido ningún archivo.', WRONG_FILE);
   const collector = createCollector();
@@ -126,27 +155,26 @@ export async function readExport(files, onProgress = () => {}) {
 
   for (const file of files) {
     if (file.size === 0) throw new AppError(`«${file.name}» está vacío.`, 'Vuelve a descargar la exportación.');
-    if (file.size > MAX_FILE_BYTES) throw new AppError(`«${file.name}» supera el límite de 2 GB.`, 'Descomprímelo y carga solo el archivo conversations.json, o usa la edición manual.');
+    if (file.size > MAX_FILE_BYTES) throw new AppError(`«${file.name}» supera el límite de 4 GB.`, 'Descomprímelo y carga solo los archivos «conversations», o usa la edición manual.');
 
     if (await isZip(file)) {
-      const entries = await listZip(file);
-      const chosen = entries.filter((e) => FIELD_MAP.conversationFile.test(baseName(e.name)));
+      const { entries, chosen } = await findConversations(file);
       if (!chosen.length) {
         const names = entries.slice(0, 6).map((e) => baseName(e.name)).join(', ') || 'ningún archivo';
         const manifest = entries.some((e) => /^manifest\.json$/i.test(baseName(e.name)));
         throw new AppError(`«${file.name}» no contiene conversations.json. Contiene: ${names}.`, manifest ? 'Es un índice: abre los enlaces de manifest.json y carga los ZIP de conversaciones.' : 'La exportación puede venir en varios ZIP. Busca el de conversaciones y carga solo ese (o todos los de conversaciones a la vez).');
       }
-      const packed = chosen.reduce((n, e) => n + e.packed, 0) || 1;
+      const packed = chosen.reduce((n, { entry }) => n + entry.packed, 0) || 1;
       let done = 0;
-      for (const entry of chosen) {
+      for (const { zip, entry, path } of chosen) {
         if (entry.size > MAX_JSON_BYTES) throw new AppError('El JSON del ZIP supera el límite de 4 GB.', 'Usa la edición manual para escribir tus cifras.');
         const share = (n) => (file.size * n) / packed;
-        const found = await readJson(track(readZipEntry(file, entry), [share(done), share(entry.packed)], entry.size), collector);
-        collector.data.report.files.push({ name: `${file.name} › ${entry.name}`, conversations: found });
+        const found = await readJson(track(readZipEntry(zip, entry), [share(done), share(entry.packed)], entry.size), collector);
+        collector.data.report.files.push({ name: `${file.name} › ${path}`, conversations: found });
         done += entry.packed;
       }
     } else {
-      if (/\.zip$/i.test(file.name)) throw new AppError(`«${file.name}» no es un ZIP válido: está dañado o incompleto.`, 'Vuelve a descargarlo desde el correo de Anthropic.');
+      if (/\.zip$/i.test(file.name)) throw new AppError(`«${file.name}» no es un ZIP válido: está dañado o incompleto.`, 'Vuelve a descargarlo desde el enlace que recibiste.');
       const found = await readJson(track(streamFile(file), [0, file.size], file.size), collector);
       collector.data.report.files.push({ name: file.name, conversations: found });
     }
@@ -154,6 +182,7 @@ export async function readExport(files, onProgress = () => {}) {
   }
 
   const { data } = collector;
+  data.report.missingParts = countMissing(data.report.files);
   if (data.report.conversations === 0 && data.report.unrecognized > 0) {
     throw new AppError('El JSON se lee bien, pero no reconozco conversaciones dentro: puede ser otro archivo o un formato nuevo.', `${WRONG_FILE} Si ya es ese, los nombres de los campos se ajustan en src/data/fieldMap.js.`);
   }

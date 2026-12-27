@@ -205,3 +205,57 @@ El vídeo está planteado en vertical: 1080 × 1920.`, 'ChatGPT');
     profileName: 'Rescatador de macetas', profileTagline: 'Riega tarde: pero riega.', goal: 'Regar antes de preguntar.',
   });
 });
+
+// Exportación ficticia de ChatGPT con las rarezas conocidas del formato.
+let nodeCount = 0;
+const node = (role, time, parts, extra = {}) => {
+  const id = `n${nodeCount++}`;
+  return [id, { id, parent: null, message: { id, author: { role }, create_time: time && Date.parse(time) / 1000, content: { content_type: 'text', parts }, recipient: 'all', ...extra } }];
+};
+const chat = (id, title, nodes) => ({ conversation_id: id, title, create_time: 1, mapping: Object.fromEntries([['raiz', { id: 'raiz', message: null }], ...nodes]) });
+const chatA = chat('a', 'Recetas', [
+  node('system', '2026-03-02T10:00:00Z', ['']),
+  node('user', null, ['perfil'], { content: { content_type: 'user_editable_context' } }),
+  node('user', '2026-03-02T10:00:00.5Z', ['¿Cómo hago pan?']),
+  node('assistant', '2026-03-02T10:00:01Z', [''], { content: { content_type: 'thoughts', thoughts: [] } }),
+  node('assistant', '2026-03-02T10:00:02Z', ['buscando'], { recipient: 'web' }),
+  node('tool', '2026-03-02T10:00:03Z', ['resultado']),
+  node('assistant', '2026-03-02T10:00:04Z', ['Voy a mirarlo'], { channel: 'commentary' }),
+  node('assistant', '2026-03-02T10:00:05Z', ['Con harina.'], { channel: 'final' }),
+  node('user', '2026-03-03T10:00:00Z', [{ content_type: 'image_asset_pointer', asset_pointer: 'x' }], { content: { content_type: 'multimodal_text', parts: [{ content_type: 'image_asset_pointer' }] } }),
+  node('assistant', '2026-03-03T10:00:09Z', ['Buena pinta.']),
+  node('assistant', '2026-03-03T10:00:12Z', ['oculto'], { metadata: { is_visually_hidden_from_conversation: true } }),
+]);
+const chatB = chat('b', 'Voz', [
+  node('user', '2026-03-04T23:30:00Z', [], { content: { content_type: 'multimodal_text', parts: [{ content_type: 'audio_transcription', text: 'hola' }] } }),
+  node('user', '2025-05-04T12:00:00Z', ['del año pasado']),
+  node('user', null, ['sin fecha']),
+]);
+
+test('ChatGPT: cuenta solo lo visible, en un JSON, en partes y en un ZIP dentro de otro', async () => {
+  const both = JSON.stringify([chatA, chatB]);
+  const parts = [['conversations-000.json', JSON.stringify([chatA])], ['conversations-001.json', JSON.stringify([chatB])]];
+  const inputs = [
+    [file(both)],
+    [file(zip([['chat.html', '<p>'], ['sectioned_conversations.json', '[]'], ['conversations.json', both], ['file_1.dat', 'x']]), 'gpt.zip')],
+    [file(zip(parts), 'gpt.zip')],
+    parts.map(([name, data]) => file(data, name)),
+    [file(zip([['user.json', '{}'], ['Conversations__abc.zip', zip(parts)]]), 'gpt.zip')],
+  ];
+  for (const files of inputs) {
+    const data = await readExport(files);
+    assert.equal(data.assistant, 'ChatGPT');
+    assert.equal(data.report.missingParts, 0);
+    assert.equal(data.report.automatic, 7);
+    assert.equal(data.report.invalidDates, 1);
+    const stats = computeStats(data, 'UTC');
+    assert.deepEqual([stats.conversations, stats.myMessages, stats.claudeMessages, stats.activeDays, stats.longestStreak, stats.longestCount, stats.longestTitle], [2, 3, 2, 3, 3, 4, 'Recetas']);
+    assert.equal(computeStats(data, 'Europe/Madrid').activeDays, 3);
+    assert.equal(buildModel({ stats, edits: {}, hidden: new Set(), assistant: data.assistant }).model.assistant, 'ChatGPT');
+  }
+});
+
+test('ChatGPT: avisa si falta una parte y no mezcla dos IA', async () => {
+  assert.equal((await load(JSON.stringify([chatA]), 'conversations-002.json')).report.missingParts, 2);
+  await assert.rejects(readExport([file(JSON.stringify([chatA])), file(fixture)]), /ChatGPT y de Claude/);
+});

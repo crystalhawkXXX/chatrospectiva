@@ -34,9 +34,21 @@ La IA escribe los textos y **la web crea el vídeo en tu móvil**. Solo hace fal
 
 El mismo prompt sirve para ChatGPT, pero **con la cuenta gratis no es fiable**: en una prueba real se agotó el límite de análisis de datos antes de terminar el vídeo. Si te pasa, copia los textos que te haya dado y pégalos en la web.
 
+## Con cifras exactas: sube tu exportación
+
+ChatGPT y Claude te dejan descargar tus conversaciones, también con la cuenta gratis. La web las lee en tu dispositivo, sin enviarlas a ningún sitio, y cuenta tus mensajes, días activos, racha y hora favorita.
+
+| | ChatGPT | Claude |
+|---|---|---|
+| **Dónde se pide** | App o web: Ajustes > Controles de datos > Exportar datos | Web o programa de ordenador: Ajustes > Privacidad > Exportar datos |
+| **Cuánto tarda** | Hasta 7 días. Avisa por correo o SMS | Llega por correo, sin plazo indicado |
+| **El enlace caduca** | A las 24 horas | A las 24 horas |
+
+Cuando tengas el ZIP, abre la web, entra en «Con mis datos» y elígelo sin descomprimir. Si ocupa cientos de megas, mejor desde un ordenador.
+
 ## Las tres formas de hacerlo
 
-| | En el chat | En la web, con un prompt | En la web, con tus datos de Claude |
+| | En el chat | En la web, con un prompt | En la web, con tu exportación |
 |---|---|---|---|
 | **Para quién** | Claude, o ChatGPT de pago | ChatGPT gratis, Gemini y Copilot | Quien quiera cifras exactas |
 | **Quién crea el vídeo** | ChatGPT o Claude | Tu navegador | Tu navegador |
@@ -54,7 +66,7 @@ Lo que recuerda una IA puede tener errores. Por eso el prompt no pide cifras: no
 ```mermaid
 flowchart LR
   A[Respuesta de tu IA] --> C[Resumen que puedes corregir]
-  B[ZIP de Claude] --> C
+  B[ZIP de ChatGPT o Claude] --> C
   C --> D[Escenas 3D, texto y música]
   D --> E[Vídeo MP4]
 ```
@@ -102,9 +114,9 @@ Si has abierto la web desde Instagram o TikTok, usa «Abrir en el navegador». F
 </details>
 
 <details>
-<summary><strong>¿Cómo consigo el ZIP de Claude?</strong></summary>
+<summary><strong>El móvil ha descomprimido el ZIP</strong></summary>
 
-Desde el ordenador, entra en claude.ai y ve a Settings > Privacy > Export data. El enlace llega por correo y caduca a las 24 horas.
+Elige todos los archivos que empiecen por «conversations» a la vez. Si falta alguna parte numerada, la web te avisa.
 </details>
 
 ## Para desarrollar
@@ -126,7 +138,7 @@ npm run build   # genera la web en dist/
 | `pruebas/` | Datos de prueba ficticios y sus resultados esperados |
 
 - El prompt que crea el vídeo está en `PROMPT.md`; la web lo lee de ahí. El que solo pide los textos está en `src/data/prompt.js`.
-- Si deja de leerse el ZIP de Claude, mira `src/data/fieldMap.js`: Anthropic no documenta esos campos y pueden cambiar.
+- Si deja de leerse un ZIP, mira `src/data/fieldMap.js`: ni OpenAI ni Anthropic documentan esos campos y pueden cambiar.
 - Si algo falla, abre una incidencia con el mensaje de error y tu navegador, **sin pegar tus conversaciones**.
 
 ## Licencia

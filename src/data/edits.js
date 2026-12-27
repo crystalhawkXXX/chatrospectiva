@@ -9,7 +9,7 @@ const names = (list) => list.map((label, value) => ({ value, label }));
 export const FIELDS = [
   { key: 'conversations', label: 'Conversaciones con mensajes de 2026', type: 'int' },
   { key: 'myMessages', label: 'Mis mensajes', type: 'int' },
-  { key: 'claudeMessages', label: 'Respuestas de Claude', type: 'int' },
+  { key: 'claudeMessages', label: 'Respuestas de la IA', type: 'int' },
   { key: 'activeDays', label: 'Días activos', type: 'int', max: DAYS_IN_YEAR },
   { key: 'longestStreak', label: 'Racha más larga (días)', type: 'int', max: DAYS_IN_YEAR },
   { key: 'favMonth', label: 'Mes favorito', type: 'choice', options: names(MONTHS) },
@@ -100,7 +100,7 @@ export function applyEdits(stats, edits) {
 }
 
 // Lo único que recibe el vídeo. Lo oculto se elimina aquí, así que no puede dibujarse.
-export function buildModel({ stats, edits, hidden, isDemo }) {
+export function buildModel({ stats, edits, hidden, isDemo, assistant = 'Claude' }) {
   const { values, topics, errors, edited } = applyEdits(stats, edits);
   const show = (key) => !hidden.has(key);
   const positive = (key) => (show(key) && values[key] > 0 ? values[key] : null);
@@ -121,6 +121,7 @@ export function buildModel({ stats, edits, hidden, isDemo }) {
 
   const model = {
     ...EMPTY_MODEL,
+    assistant,
     isDemo: Boolean(isDemo),
     conversations: positive('conversations'),
     myMessages: positive('myMessages'),

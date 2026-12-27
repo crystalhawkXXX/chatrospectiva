@@ -11,15 +11,15 @@ export default function HowItWorks({ timeZone }) {
           <dt>Periodo</dt>
           <dd>Del 1 de enero a las 00:00 al 31 de diciembre de 2026 a las 23:59, en la zona {timeZone}. Decide la fecha de cada mensaje, no la de la conversación. Una fecha sin zona horaria se interpreta como UTC.</dd>
           <dt>Mensajes</dt>
-          <dd>Los míos y las respuestas de Claude se cuentan por separado. Un identificador repetido cuenta una vez. Si edité un mensaje o pedí otra respuesta, cada versión tiene su identificador y cuenta. No cuentan los mensajes sin contenido ni los resultados automáticos de herramientas.</dd>
+          <dd>Los míos y las respuestas de la IA se cuentan por separado. Un identificador repetido cuenta una vez. Si edité un mensaje o pedí otra respuesta, cada versión tiene su identificador y cuenta. No cuentan los mensajes sin contenido ni los mensajes internos: resultados de herramientas, razonamientos y pasos intermedios. En ChatGPT, una imagen creada no cuenta como respuesta si no lleva texto.</dd>
           <dt>Conversaciones</dt>
-          <dd>Las que tienen al menos un mensaje de 2026, mío o de Claude.</dd>
+          <dd>Las que tienen al menos un mensaje de 2026, mío o de la IA.</dd>
           <dt>Días activos y racha</dt>
           <dd>Un día activo es un día natural con al menos un mensaje mío. La racha es el máximo de días activos consecutivos dentro de 2026.</dd>
           <dt>Mes, día y hora favoritos</dt>
           <dd>Los que acumulan más mensajes míos. En caso de empate gana el que va antes: de enero a diciembre, de lunes a domingo y de 0:00 a 23:00.</dd>
           <dt>Conversación más larga</dt>
-          <dd>La que tiene más mensajes de 2026, sumando los míos y los de Claude. En caso de empate gana la que empezó antes en 2026.</dd>
+          <dd>La que tiene más mensajes de 2026, sumando los míos y los de la IA. En caso de empate gana la que empezó antes en 2026.</dd>
           <dt>Temas</dt>
           <dd>Cuento cuántos mensajes míos contienen alguna palabra clave de cada tema, en español o inglés. Ignoro mayúsculas, tildes, palabras vacías, enlaces y bloques de código. Solo miro los primeros 20.000 caracteres de cada mensaje. Un tema necesita {MIN_TOPIC_MESSAGES} mensajes y la tarjeta, {MIN_TOPICS} temas; se muestran {MAX_TOPICS} como máximo. Los empates siguen el orden de esta lista: {TOPICS.map((t) => t.name).join(', ')}.</dd>
           <dt>Perfil</dt>

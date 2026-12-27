@@ -1,7 +1,7 @@
 // Lector mínimo de ZIP: usa el índice del archivo y la descompresión nativa del navegador.
 import { AppError } from './errors.js';
 
-const REDOWNLOAD = 'Vuelve a descargarlo desde el correo de Anthropic. El enlace caduca a las 24 horas; si ya no funciona, pide otra exportación.';
+const REDOWNLOAD = 'Vuelve a descargarlo desde el enlace que recibiste. El enlace caduca a las 24 horas; si ya no funciona, pide otra exportación.';
 const corrupt = (detail) => new AppError(`El ZIP está dañado o incompleto (${detail}).`, REDOWNLOAD);
 
 const CRC_TABLE = Uint32Array.from({ length: 256 }, (_, n) => {
@@ -82,8 +82,8 @@ export async function listZip(file) {
 
 // Entrega la entrada descomprimida por trozos y comprueba tamaño y CRC al final.
 export async function* readZipEntry(file, entry) {
-  if (entry.encrypted) throw new AppError('El ZIP está protegido con contraseña.', 'Descomprímelo en tu ordenador y carga el archivo conversations.json.');
-  if (entry.method !== 0 && entry.method !== 8) throw new AppError('El ZIP usa una compresión que el navegador no sabe leer.', 'Descomprímelo en tu ordenador y carga el archivo conversations.json.');
+  if (entry.encrypted) throw new AppError('El ZIP está protegido con contraseña.', 'Descomprímelo en tu ordenador y carga los archivos «conversations».');
+  if (entry.method !== 0 && entry.method !== 8) throw new AppError('El ZIP usa una compresión que el navegador no sabe leer.', 'Descomprímelo en tu ordenador y carga los archivos «conversations».');
   const header = await view(file, entry.offset, entry.offset + 30);
   if (header.byteLength < 30 || header.getUint32(0, true) !== 0x04034b50) throw corrupt('entrada ilegible');
   const start = entry.offset + 30 + header.getUint16(26, true) + header.getUint16(28, true);

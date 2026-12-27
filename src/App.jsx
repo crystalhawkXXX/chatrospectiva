@@ -43,8 +43,9 @@ export default function App() {
   const worker = useRef(null);
   const abort = useRef(null);
 
+  const service = assistant === 'Claude' ? 'Claude' : 'ChatGPT'; // solo estas dos tienen exportación compatible
   const stats = useMemo(() => (dataset ? computeStats(dataset, timeZone) : null), [dataset, timeZone]);
-  const { model: statsModel, errors, topics, automaticProfile } = useMemo(() => buildModel({ stats, edits, hidden, isDemo: source === 'demo' }), [stats, edits, hidden, source]);
+  const { model: statsModel, errors, topics, automaticProfile } = useMemo(() => buildModel({ stats, edits, hidden, isDemo: source === 'demo', assistant: dataset?.assistant ?? service }), [stats, edits, hidden, source, dataset, service]);
   const model = useMemo(() => (source === 'prompt' ? buildAnswerModel(answer, assistant) : statsModel), [source, answer, assistant, statsModel]);
   const plan = useMemo(() => planScenes(model), [model]);
 
@@ -174,11 +175,11 @@ export default function App() {
             <h2>Crea tu resumen</h2>
             <div className="tabs">
               <button type="button" aria-pressed={mode === 'prompt'} disabled={busy} onClick={() => setMode('prompt')}>Con un prompt<small>Fácil, desde el móvil</small></button>
-              <button type="button" aria-pressed={mode === 'export'} disabled={busy} onClick={() => setMode('export')}>Con mis datos de Claude<small>Cifras exactas</small></button>
+              <button type="button" aria-pressed={mode === 'export'} disabled={busy} onClick={() => setMode('export')}>Con mis datos<small>Cifras exactas</small></button>
             </div>
             {mode === 'prompt'
               ? <PromptCard assistant={assistant} disabled={busy} error={answerError} onAssistant={setAssistant} onAnswer={applyAnswer} onManual={fillByHand} />
-              : <Loader source={source} dataset={dataset} stats={stats} loading={loading} error={loadError} disabled={busy} onFiles={openFiles} onCancel={stopWorker} onManual={() => start('manual', null)} />}
+              : <Loader service={service} onService={setAssistant} source={source} dataset={dataset} stats={stats} loading={loading} error={loadError} disabled={busy} onFiles={openFiles} onCancel={stopWorker} onManual={() => start('manual', null)} />}
             <button type="button" className="link" disabled={busy} onClick={() => start('demo', createDemoDataset())}>Ver un ejemplo con datos ficticios</button>
             {source === 'demo' && <p className="note">Estás viendo datos ficticios. El vídeo lleva la marca «DEMO» en todas las escenas.</p>}
           </section>
